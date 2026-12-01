@@ -178,6 +178,8 @@
     };
     inst.__render();
     first = false;
+    window.SGPage = inst;
+    window.SGSetProps = function (o) { Object.assign(inst.props, o); inst.__render(); };
     if (inst.componentDidMount) inst.componentDidMount();
     window.addEventListener('pagehide', () => { if (inst.componentWillUnmount) inst.componentWillUnmount(); });
     return inst;
