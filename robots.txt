@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://mrfendiog02-boop.github.io/sucubo-games-studios/sitemap.xml
