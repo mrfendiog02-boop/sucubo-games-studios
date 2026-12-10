@@ -1414,10 +1414,14 @@ function aiPolitics(c){
     log(`${junta?'Golpe militar':'Revolución'} en ${nm(c.id)}: ${c.lead.n} toma el poder.`)}}
 
 // ---------- Economía ----------
-function budget(){const P=G.C[G.player],L=G.laws;
+// Déficit público real aproximado (2024-25, % del PIB; negativo = superávit) para calibrar el presupuesto inicial de cada país
+const FISC={USA:7.3,CHN:7.5,JPN:3.5,DEU:2.8,FRA:5.8,GBR:5.0,ITA:3.4,ESP:3.2,IND:7.8,BRA:8.0,MEX:5.5,NGA:4.0,KOR:1.0,CAN:2.0,AUS:2.5,SAU:3.0,RUS:2.5,TUR:5.0,IDN:2.5,ARG:0,ZAF:6.0,EGY:7.0,PAK:6.8,POL:6.6,NLD:1.0,BEL:4.5,SWE:1.5,NOR:-12,CHE:-.5,ARE:-5,QAT:-4,IRL:-4,ISR:7.0,UKR:12,VNM:3.5,PHL:5.5,THA:4.0,MYS:4.0,COL:6.5,CHL:2.8,PER:3.5,VEN:5.0,GRC:-1,PRT:-.5,DNK:-3,FIN:4.0,AUT:4.5,CZE:2.5,HUN:4.8,ROU:8.6,KAZ:2.0,IRN:4.0,IRQ:6.0,DZA:10,MAR:4.0,ETH:2.0,KEN:5.0,GHA:4.0,TZA:3.0,AGO:1.0,BGD:4.6,LKA:6.5,NPL:3.0,MMR:5.0,KHM:3.0,SGP:-3,NZL:3.5,SRB:2.5,HRV:2.5,SVK:5.5,BGR:3.0,SVN:1.8,LTU:1.5,LVA:3.0,EST:1.5,LUX:1.0,CYP:-3,MLT:3.5,ISL:1.5,BLR:1.0,AZE:-1,GEO:2.5,ARM:3.5,UZB:3.0,MNG:2.0,KWT:-8,OMN:-1,BHR:5,JOR:5,LBN:3,TUN:6,LBY:0,SDN:5,CUB:7,DOM:3,GTM:1.5,HND:2,SLV:3,CRI:3.5,PAN:4,ECU:3,BOL:9,PRY:2.5,URY:3.5};
+// 'Otros gastos' (infraestructuras, administración territorial, programas fuera de las partidas visibles): se fija al empezar para que el saldo inicial coincida con el déficit real del país
+function fiscCalib(){if(!G||!G.C[G.player])return;const P=G.C[G.player];G.oth=0;const b=budget(),tgt=-(FISC[P.id]??3);G.oth=Math.max(0,+(b.bal-tgt).toFixed(2))}
+function budget(){const P=G.C[G.player],L=G.laws;if(G.oth==null)fiscCalib();
   const pcx=P.gdp/Math.max(.05,P.pop)*1000,dev=cl((Math.log10(Math.max(500,pcx))-2.7)/2,0,1),wst=['FRA','DNK','SWE','NOR','FIN','BEL','AUT','ITA','DEU','NLD','ESP','PRT','GRC'].includes(P.id)?1.12:['USA','SGP','ARE','SAU','QAT','KWT','HKG','IRL','CHE','KOR'].includes(P.id)?.88:1;const revBase=(14+dev*24)*wst,spScale=(.35+dev*.7)*wst;const rev=revBase*(LAWS.tax.rev[L.tax]/.4)+(has('cbd')?2:0)+(G.cg?.fx.rev||0)+(has('cbdc')?.2:0),soc=LAWS.soc.sp[L.soc]*100*spScale,hea=LAWS.hea.sp[L.hea]*100*spScale,edu=LAWS.edu.sp[L.edu]*100*spScale,pen=LAWS.pen.sp[L.pen]*100*spScale,adm=4+dev*3,mil=upkeep()/P.gdp*100,int=G.fin?finInterest():P.debt*.035,lnt=G.fin?lentIncome():0;
   const sub=SECT.reduce((s,[k])=>s+(G.sec[k].sub?G.sec[k].sh*2.5:0),0),soe=G.cos.filter(c=>c.st).reduce((s,c)=>s+c.v*.06,0)/P.gdp*100,div=dividends();
-  const svc=svcEff().sp+(G.cg?.fx.sp||0)+techFx().sp;return {rev,soc,hea,edu,pen,adm,mil,int,sub,soe,div,lnt,svc,bal:rev+soe+div+lnt-soc-hea-edu-pen-adm-mil-int-sub-svc}}
+  const svc=svcEff().sp+(G.cg?.fx.sp||0)+techFx().sp,oth=G.oth||0;return {rev,soc,hea,edu,pen,adm,mil,int,sub,soe,div,lnt,svc,oth,bal:rev+soe+div+lnt-soc-hea-edu-pen-adm-mil-int-sub-svc-oth}}
 const INVOPT=[[.3,'Pequeña'],[.8,'Media'],[1.6,'Grande'],[3,'Masiva']];
 function sectorGrowth(){return SECT.reduce((s,[k])=>{const x=G.sec[k];return s+x.sh*((x.inv>0?3.2*Math.sqrt((x.amt||.8)/.8):0)+(x.sub?1.4:0))},0)-G.cos.filter(c=>c.st).length*.06}
 function econ(){const P=G.C[G.player],L=G.laws,res=resources();
@@ -1426,7 +1430,7 @@ function econ(){const P=G.C[G.player],L=G.laws,res=resources();
   const f=[['Base',2.2],['Leyes',Object.keys(LAWS).reduce((s,k)=>s+(LAWS[k].gy?LAWS[k].gy[L[k]]:0),0)],
     ['Tecnología',['log',.3,'aut',.4,'pse',.6,'g6',.2,'ia',.5,'fus',.4,'rob',.3,'nan',.3,'mol',.5,'grd',.2,'smart',.3,'agi',.8].reduce((s,v,i,a)=>i%2?s:s+(has(v)?a[i+1]:0),0)+G.tg],
     ['Industria y empresas',sectorGrowth()],['Acuerdos comerciales',(Math.min(alive().filter(c=>c.trade).length+bldN('trade'),8)*.1)*LAWS.com.tr[L.com]*(has('cmx')?1.5:1)],
-    ['Recursos',res.reduce((s,r)=>s+r.bonus-r.pen,0)],['Deuda',P.debt>120?-1:P.debt>90?-.4:0],['Guerra',-atWar(G.player).length*1.8-occ*6],['Sanciones',-sancBy*6],['Servicios públicos',svcEff().g],['Política monetaria',[.4,0,-.4][FN().cb]],['Inflación',FN().inf>6?-(FN().inf-6)*.25:0],['Impago',FN().dflt>0?-2.5:0],['Programa del FMI',FN().imf>0?-.4:0],['Banco Mundial',FN().wb>0?.4:0],['Mercado de capitales',G.ex?.[G.player]?.2:0],['Convergencia',cl((20000-P.gdp/Math.max(.1,P.pop)*1000)/20000*1.6,0,1.6)],
+    ['Recursos',res.reduce((s,r)=>s+r.bonus-r.pen,0)],['Deuda',P.debt>120?-1:P.debt>90?-.4:0],['Guerra',-atWar(G.player).length*1.8-occ*6],['Sanciones',-sancBy*6],['Servicios públicos',svcEff().g],['Política monetaria',[.4,0,-.4][FN().cb]],['Inflación',FN().inf>6?-Math.min(3.5,(FN().inf-6)*.12):0],['Impago',FN().dflt>0?-2.5:0],['Programa del FMI',FN().imf>0?-.4:0],['Banco Mundial',FN().wb>0?.4:0],['Mercado de capitales',G.ex?.[G.player]?.2:0],['Convergencia',cl((20000-P.gdp/Math.max(.1,P.pop)*1000)/20000*1.6,0,1.6)],
     ['Leyes del Parlamento',G.cg?G.cg.fx.g:0],['Gabinete',cabFx().g],['Tecnologías avanzadas',techFx().g],['Megaproyectos',megaFx().g],['Energía',-((G.cg?.fx.nrg||0)+megaFx().nrg)*3],['Estabilidad',(P.stab-50)/25],['Madurez económica',-Math.min(P.gdp/8000,1.2)],['Ciclo mundial',(G.cyc?Math.sin(G.cyc.ph)*.9*G.cyc.amp:0)]];
   return {g:f.reduce((s,x)=>s+x[1],0),f,sancBy,res,occ}}
 function stabTarget(){const c=clout();let s=50;IG.forEach(([k])=>s+=approval(k)*c[k]/100*4.5);
@@ -1451,7 +1455,7 @@ function aiDebt(c,g){const inf=cl(2+(c.stab<35?4:0)+(c.dflt>0?12:0)+R(-.8,.8),-1
 function nextTurn(){
   if(G.over||busy)return;
   const P=G.C[G.player],cyc=worldCycle(),e=econ(),b=budget();
-  P.gdp*=1+e.g/400;{const f=G.fin,rr=(f.avgR??4.2),inf=cl(f.inf,-2,80);const rg=cl(rr-e.g-inf,-6,6),auto=P.debt>110?(P.debt-110)/30:0;P.debt=cl(P.debt-b.bal/4+P.debt*rg/400-auto/4,0,400);if(auto>0&&G.turn%8===0)log('Presión de los mercados: el Tesoro recorta gasto para contener la deuda.')}P.pop*=1+(popRate(P)+LAWS.inm.pg[G.laws.inm]*4)/400;const crash=finTurn(e);mkInit();marketTurn();tradeTurn(e);exportTurn(e);fdiTurn();cryptoTurn();if(crash)P.gdp*=.99;
+  P.gdp*=1+e.g/400;{const f=G.fin,rr=(f.avgR??4.2),inf=cl(f.inf,-2,80);const rg=cl(-(e.g+inf),-30,6),auto=Math.max(P.debt>110?(P.debt-110)/30:0,b.bal<-8?(-b.bal-8)/2:0);/* el interés ya está dentro del saldo (b.int): aquí solo la erosión por crecimiento nominal */P.debt=cl(P.debt-b.bal/4+P.debt*rg/400-auto/4,0,400);if(auto>0){G.oth=Math.max(0,(G.oth||0)-auto/16);if(G.turn%8===0)log('Presión de los mercados: el Tesoro recorta gasto para contener la deuda.');if(!(G.oth>0)&&b.bal<-10&&G.me&&G.me.st==='opp'&&G.laws.tax<2&&G.turn%8===4){G.laws.tax++;log('El gobierno sube los impuestos para frenar el déficit.')}}}P.pop*=1+(popRate(P)+LAWS.inm.pg[G.laws.inm]*4)/400;const crash=finTurn(e);mkInit();marketTurn();tradeTurn(e);exportTurn(e);fdiTurn();cryptoTurn();if(crash)P.gdp*=.99;
   P.stab=cl(P.stab+(stabTarget()-P.stab)*.25,0,100);G.appr=cl(G.appr+(apprTarget()-G.appr)*.2+R(-1.5,1.5),0,100);
   G.pc=Math.min(30,G.pc+(G.laws.reg?4:3)+(P.stab>70?1:0)+((G.gb?.exe||1)-1)+(govFx().pc||0));finishBuilds();checkAnnul();socTurn();crisisTurn();govTurn();unTurn();spyTurn();contractsTurn();
   G.pc=Math.min(30,G.pc);for(const k in G.igm)G.igm[k]*=.88;for(const k in G.pmod)G.pmod[k]*=.9;G.tg*=.97;G.orders=0;
@@ -1496,6 +1500,7 @@ function declareWar(att,def){
   if(att===G.player){G.army.dep[w.id]=100;alive().forEach(c=>{if(c.bloc===D.bloc&&c.id!==def)c.rel-=15;else if(c.id!==G.player)c.rel-=4});w.d.forEach(i=>{G.C[i].rel=-100;G.C[i].trade=false;G.C[i].nap=false})}
   if(def===G.player)G.army.dep[w.id]=100;
   log(`¡Guerra! ${w.a.map(nm).join(', ')} contra ${w.d.map(nm).join(', ')}.`)}
+function landBorder(a,b){const sa=OWN[a]||[],sb=new Set(OWN[b]||[]);if(!sb.size||typeof NB==='undefined')return true;for(const i of sa){for(const j of (NB[i]||[]))if(sb.has(j))return true}return false}
 function frontOrder(victim,attacker){const A=centroid(attacker);return (OWN[victim]||[]).slice().sort((i,j)=>Math.hypot(PROV[i].x-A[0],PROV[i].y-A[1])-Math.hypot(PROV[j].x-A[0],PROV[j].y-A[1]))}
 function updateOcc(){G.pv.forEach(p=>p.oc=null);
   G.wars.forEach(w=>{const A=w.a[0],D=w.d[0];if(!A||!D)return;
@@ -1506,7 +1511,10 @@ function wars(){
   G.wars.slice().forEach(w=>{const A=sideStr(w.a,w),D=sideStr(w.d,w);
     if(!A||!D){endWar(w,A?'a':'d');return}
     const far=w.a[0]===G.player?0:Math.min(1,dist(w.a[0],w.d[0])/350),Ae=A*(1-far*.25);
-    w.s=cl(w.s+(((Ae-D)/(Ae+D))*24+R(-9,9))*(w.real?(w.a.includes(G.player)||w.d.includes(G.player)?.2:.06):1),-100,100);w.t++;w.last=[Ae,D];
+    // el avance es más lento contra países grandes y sin frontera terrestre (desembarcos): un país de 40+ provincias tarda años en caer
+    let dS=(((Ae-D)/(Ae+D))*24+R(-9,9))*(w.real?(w.a.includes(G.player)||w.d.includes(G.player)?.2:.06):1);
+    const szf=(v,at)=>cl(Math.sqrt((OWN[v]||[]).length/6),1,2.6)*(landBorder(at,v)?1:1.8);dS/=dS>0?szf(w.d[0],w.a[0]):szf(w.a[0],w.d[0]);
+    w.s=cl(w.s+dS,-100,100);w.t++;w.last=[Ae,D];
     const loser=w.s>0?w.d:w.a;[...w.a,...w.d].forEach(i=>{const c=G.C[i];if(i===G.player){const f=(loser.includes(i)?.035:.012)*depFrac(w);for(const k in G.army.u)G.army.u[k]*=1-f}else c.mil=cl(c.mil*(loser.includes(i)?.975:.99),1,100);c.gdp*=.996});
     if(w.s>=100)endWar(w,'a');else if(w.s<=-100)endWar(w,'d');
     else if(!w.a.includes(G.player)&&!w.d.includes(G.player)&&w.t>6&&Math.abs(w.s)<35&&Math.random()<(w.real?.04:.2)){G.wars.splice(G.wars.indexOf(w),1);log(`Paz blanca entre ${nm(w.a[0])} y ${nm(w.d[0])}.`)}});
@@ -1521,10 +1529,12 @@ function endWar(w,win){G.wars.splice(G.wars.indexOf(w),1);delete G.army.dep[w.id
   else if(occ.length&&W===w.a){const take=occ.slice(0,Math.max(1,Math.ceil(occ.length/2)));cede(take,winner.id,false)}
   else{loser.bloc=winner.bloc==='P'?'N':winner.bloc;loser.stab=cl(loser.stab-15,0,100);log(`${nm(winner.id)} vence a ${nm(loser.id)}, que queda en su órbita.`)}}
 function aiWars(){
-  if(Math.random()<(G.wars.length?.06:.14)){const cs=alive().filter(c=>c.id!==G.player&&!atWar(c.id).length&&c.mil>4);
-    for(let i=0;i<25;i++){const a=pick(cs),b=pick(cs);
-      if(!a||!b||a===b||(a.bloc===b.bloc&&a.bloc!=='N'))continue;
-      if(dist(a.id,b.id)<70&&power(a)>power(b)*1.15&&b.id!=='USA'&&b.id!=='CHN'&&(a.gov==='A'||a.stab<40||b.stab<35||Math.random()<.25)){declareWar(a.id,b.id);break}}}
+  // guerras entre IAs: un agresor con motivos (autoritario, inestable o con un rival odiado al lado) elige a un vecino más débil
+  if(Math.random()<(G.wars.length>=2?.05:G.wars.length?.1:.2)){const cs=alive().filter(c=>c.id!==G.player&&!atWar(c.id).length&&c.mil>4);
+    for(let i=0;i<12;i++){const a=pick(cs);if(!a)break;const motive=(a.gov==='A'?1:0)+(a.stab<40?1:0)+(a.mil>40?.5:0);if(motive<1&&Math.random()<.85)continue;
+      const tg=cs.filter(b=>b!==a&&!(a.bloc===b.bloc&&a.bloc!=='N')&&b.id!=='USA'&&b.id!=='CHN'&&b.id!=='RUS'&&(landBorder(a.id,b.id)||dist(a.id,b.id)<22)&&power(a)>power(b)*1.15&&!(a.nap&&b.nap));
+      if(!tg.length)continue;const b=tg.sort((x,y)=>(power(y)-power(x))*0+(dist(a.id,x.id)-dist(a.id,y.id)))[Math.floor(Math.random()*Math.min(3,tg.length))];
+      if(b){declareWar(a.id,b.id);break}}}
   if(has('nuc'))return;
   const P=G.C[G.player];
   alive().forEach(c=>{if(c.id===G.player||enemyOfPlayer(c.id)||c.nap)return;
@@ -2408,7 +2418,7 @@ function lawsTab(){const c=clout(),pr=lawProb();
   ${LAWCAT.map(([ck,cn])=>`<div class="sec"><h3>${cn}</h3>${Object.entries(LAWS).filter(([,l])=>l.c===ck).map(([k,l])=>`<div class="law"><div class="lbl"><span>${l.n}</span></div><div class="seg">${l.o.map((o,i)=>`<button data-law="${k}" data-v="${i}" class="${G.laws[k]===i?'on':''}">${o}</button>`).join('')}</div></div>`).join('')}</div>`).join('')}`}
 
 function migrate(g){const map={arm:'tnk',air:'ftr',nav:'dst',mis:'cms'};for(const o in map)if(g.army.u[o]!=null){g.army.u[map[o]]=(g.army.u[map[o]]||0)+g.army.u[o];delete g.army.u[o]}g.army.q.forEach(q=>q.k=map[q.k]||q.k);
-  for(const k in LAWS)if(g.laws[k]==null)g.laws[k]=k==='jud'||k==='prs'?(g.laws.reg?0:2):1;g.gb=g.gb||{exe:1,leg:1,jud:1};g.blds=g.blds||[];g.fcos=g.fcos||[];g.bmode=g.bmode||'est';if(!g.fin)initFin(g.C[g.player]);initEx();if(!g.celeb){g.celeb=genCelebs();g.lente=[];genLente(8);genFugaz()}initLife(g);for(const id in g.C)if(g.C[id].prod.length<RES.length){extProd(g.C);break}while(g.pbonus.length<RES.length)g.pbonus.push(0);if(g.cparty&&g.pmod.own==null)g.pmod.own=-6;if(!g.pfeed){g.pfeed=[];g.fol=+Math.max(.05,g.C[g.player].pop*.05).toFixed(2);genPFeed()}for(const id in g.C)if(g.C[id].nuk==null)g.C[id].nuk=id===g.player?0:NUK0[id]||0}
+  for(const k in LAWS)if(g.laws[k]==null)g.laws[k]=k==='jud'||k==='prs'?(g.laws.reg?0:2):1;if(g.oth==null&&g.turn>1)g.oth=0;g.gb=g.gb||{exe:1,leg:1,jud:1};g.blds=g.blds||[];g.fcos=g.fcos||[];g.bmode=g.bmode||'est';if(!g.fin)initFin(g.C[g.player]);initEx();if(!g.celeb){g.celeb=genCelebs();g.lente=[];genLente(8);genFugaz()}initLife(g);for(const id in g.C)if(g.C[id].prod.length<RES.length){extProd(g.C);break}while(g.pbonus.length<RES.length)g.pbonus.push(0);if(g.cparty&&g.pmod.own==null)g.pmod.own=-6;if(!g.pfeed){g.pfeed=[];g.fol=+Math.max(.05,g.C[g.player].pop*.05).toFixed(2);genPFeed()}for(const id in g.C)if(g.C[id].nuk==null)g.C[id].nuk=id===g.player?0:NUK0[id]||0}
 
 // ---------- Finanzas: deuda, préstamos, bolsas de valores ----------
 const EXCH={USA:['Bolsa de Nueva York','S&P 500',6600],CHN:['Bolsa de Shanghái','SSE Composite',3900],JPN:['Bolsa de Tokio','Nikkei 225',48000],GBR:['Bolsa de Londres','FTSE 100',9600],DEU:['Bolsa de Fráncfort','DAX',24000],FRA:['Euronext París','CAC 40',8000],ESP:['Bolsa de Madrid','IBEX 35',16000],ITA:['Borsa Italiana','FTSE MIB',43000],IND:['Bolsa de Bombay','Sensex',84000],BRA:['B3 São Paulo','Ibovespa',150000],CAN:['Bolsa de Toronto','S&P/TSX',30000],KOR:['Bolsa de Corea','KOSPI',3900],AUS:['Bolsa de Australia','ASX 200',8800],CHE:['SIX Zúrich','SMI',12500],SAU:['Tadawul','TASI',11000],ZAF:['Bolsa de Johannesburgo','JSE Top 40',100000],MEX:['Bolsa Mexicana','S&P/BMV IPC',62000],RUS:['Bolsa de Moscú','MOEX',2600],TUR:['Borsa Istanbul','BIST 100',11000],NLD:['Euronext Ámsterdam','AEX',950],ARG:['Bolsa de Buenos Aires','Merval',2600000],CHL:['Bolsa de Santiago','IPSA',9500],COL:['Bolsa de Colombia','MSCI COLCAP',1900],PER:['Bolsa de Lima','S&P/BVL',32000],IDN:['Bolsa de Indonesia','IDX Composite',8000],NGA:['Bolsa de Nigeria','NGX ASI',150000],EGY:['Bolsa de Egipto','EGX 30',37000],SWE:['Nasdaq Estocolmo','OMXS30',2700],POL:['Bolsa de Varsovia','WIG20',2900],ISR:['Bolsa de Tel Aviv','TA-35',3300],ARE:['Bolsa de Dubái','DFM',6000],TWN:['Bolsa de Taiwán','TAIEX',27000],THA:['Bolsa de Tailandia','SET',1300],MYS:['Bursa Malaysia','FBM KLCI',1600],VNM:['Bolsa de Ho Chi Minh','VN-Index',1650],PHL:['Bolsa de Filipinas','PSEi',6000],NOR:['Bolsa de Oslo','OBX',1500],IRN:['Bolsa de Teherán','TEDPIX',3000000],PAK:['Bolsa de Pakistán','KSE 100',160000],QAT:['Bolsa de Qatar','QE Index',11000],MAR:['Bolsa de Casablanca','MASI',19000],KEN:['Bolsa de Nairobi','NSE 20',2900]};
@@ -2420,15 +2430,19 @@ function ratingIdx(c){const f=c.id===G.player?G.fin:null;if(f&&f.dflt>0)return 7
   const rich=pc>30000?.45:pc>15000?.7:1;let s=64-Math.min(70,Math.max(0,d-30))*.36*rich-Math.max(0,d-100)*.06*rich+(c.stab-55)*.4+cl(g-2,-4,4)*1.5+(Math.log10(Math.max(500,pc))-3.7)*17-(['RUS','IRN','PRK','VEN','SYR','CUB','BLR','AFG','MMR'].includes(c.id)?16:0)+-(['ARG','LBN','LKA','ZMB','GHA','ECU','PAK','EGY','TUN','UKR','ETH','MOZ','SDN','SSD'].includes(c.id)?12:0)-(pc<20000?6:0)+Math.min(8,Math.log10(Math.max(1,c.gdp))*2)-atWar(c.id).length*9-(c.psanc||c.sanc?8:0)+(c.id==='USA'?15:0);
   if(f){s+=Math.min(8,f.res/c.gdp*20);if(f.imf>0)s+=6;s+=[-3,0,3][f.cb]}else s+=Math.min(8,(RES0[c.id]??.07)*20);
   return s>=82?0:s>=74?1:s>=65?2:s>=56?3:s>=47?4:s>=38?5:6}
-const rating=c=>RAT[ratingIdx(c)],mktRate=c=>{const pc=c.gdp/Math.max(.1,c.pop)*1000,inf=c.id===G.player&&G.fin?cl(G.fin.inf,0,30):2.5;const base=cl(.4+inf*.7+(pc>30000?0:pc>12000?.8:1.8),.5,12);return cl(base+RATE[ratingIdx(c)]-2.4+(c.debt>150?(c.debt-150)/60:0),.5,25)};
-function initFin(P){const r=(RES0[P.id]??.07)*P.gdp;initEx();G.fin={res:Math.round(r),avgR:3.5,loans:[],lent:[],etf:[],cb:1,inf:2.4,dflt:0,imf:0,wb:0,dh:[Math.round(P.debt)],cap:0};G.fin.avgR=null}
+const rating=c=>RAT[ratingIdx(c)],mktRate=c=>{const pc=c.gdp/Math.max(.1,c.pop)*1000,inf=c.id===G.player&&G.fin?cl(G.fin.inf,0,30):2.5;const base=cl(.4+inf*.7+(pc>30000?0:pc>12000?.8:1.8),.5,12);return cl(base+RATE[ratingIdx(c)]-2.4+(c.debt>150?Math.min(3,(c.debt-150)/60*(pc>30000?.5:pc>15000?.75:1)):0),.5,25)};
+// Tipo medio real que paga hoy cada Tesoro por su deuda viva (%, aprox.): la deuda vieja se refinancia poco a poco al tipo de mercado
+const EFFR={JPN:.9,CHE:.6,DEU:1.6,NLD:1.5,FRA:1.9,AUT:1.8,BEL:1.9,FIN:1.7,DNK:1.5,SWE:1.4,NOR:2.5,ESP:2.3,PRT:2.3,ITA:3.0,GRC:1.8,IRL:1.6,GBR:3.2,USA:3.3,CAN:2.8,AUS:3.2,NZL:3.6,KOR:2.8,CHN:2.8,SGP:2.5,ISR:3.4,POL:5.2,CZE:4.0,HUN:6.5,ROU:6.5,IND:7.0,IDN:6.2,MYS:4.0,THA:2.8,PHL:5.5,VNM:4.0,MEX:8.5,BRA:10.5,COL:9.0,CHL:5.0,PER:6.0,ARG:8,TUR:12,RUS:8.0,ZAF:9.5,NGA:9,EGY:13,PAK:12,KEN:10,GHA:12,SAU:4.5,ARE:4.0,QAT:4.0,KWT:3.8,UKR:9,KAZ:9,MAR:4.5,DZA:5};
+// Inflación actual aproximada por país (%, 2025): los países con inflación crónica la arrastran durante años
+const INF0={NGA:24,ARG:30,TUR:35,EGY:20,PAK:10,GHA:20,VEN:30,IRN:35,ETH:20,SDN:30,ZWE:30,LBN:30,MWI:25,SLE:20,LAO:20,SSD:30,HTI:25,MMR:20,BOL:12,AGO:20,BRA:4.8,MEX:4,IND:4.5,ZAF:4.5,RUS:8.5,UKR:10,COL:5,CHL:4,KEN:5,KAZ:9,UZB:10,BLR:7,ROU:5,HUN:4,POL:4,USA:2.8,GBR:3,JPN:2.5,CHN:.5,SAU:2,ARE:2,CHE:.5,IDN:2.5,VNM:3.5,PHL:3.5,THA:1,KOR:2.3,TWN:2,AUS:3,CAN:2.5,NZL:3,DEU:2.3,FRA:1.8,ITA:1.5,ESP:2.5};
+function initFin(P){const r=(RES0[P.id]??.07)*P.gdp;initEx();G.fin={res:Math.round(r),avgR:EFFR[P.id]??null,loans:[],lent:[],etf:[],cb:1,inf:INF0[P.id]??3,anch:Math.max(0,(INF0[P.id]??3)-3),dflt:0,imf:0,wb:0,dh:[Math.round(P.debt)],cap:0}}
 function initEx(){G.ex=G.ex||{};for(const k in EXCH)if(G.C[k]&&!G.ex[k])G.ex[k]={v:EXCH[k][2],h:[EXCH[k][2]],n:EXCH[k][0],ix:EXCH[k][1],r:0}}
 const res=()=>G.fin.res;
 function pay(amt){const P=G.C[G.player],f=G.fin,u=Math.min(f.res,amt);f.res-=u;if(amt>u)P.debt+=(amt-u)/P.gdp*100}
 function recv(amt){G.fin.res+=amt}
 const loanPct=()=>G.fin.loans.reduce((s,l)=>s+l.amt,0)/G.C[G.player].gdp*100;
 function finInterest(){const P=G.C[G.player],f=G.fin,gen=Math.max(0,P.debt-loanPct());
-  return gen*(f.avgR??4.2)/100*(has('fin')?.85:1)+f.loans.reduce((s,l)=>s+l.amt*l.rate/100,0)/P.gdp*100}
+  return gen*(f.avgR??EFFR[P.id]??4.2)/100*(has('fin')?.85:1)+f.loans.reduce((s,l)=>s+l.amt*l.rate/100,0)/P.gdp*100}
 function lentIncome(){const P=G.C[G.player];return G.fin.lent.filter(l=>!l.frz).reduce((s,l)=>s+l.amt*l.rate/100,0)/P.gdp*100}
 function bondsBlocked(){const i=ratingIdx(G.C[G.player]);return i>=7?'Estás en impago: los mercados no te prestan':i>=6?'Calificación basura extrema: nadie compra tus bonos':''}
 function issue(p){const P=G.C[G.player],f=G.fin;if(bondsBlocked()||G.pc<1)return;G.pc-=1;const m=mktRate(P);f.avgR=((f.avgR??m)*P.debt+m*p)/(P.debt+p);P.debt+=p;f.res+=P.gdp*p/100;
@@ -2471,7 +2485,7 @@ function rescueMarket(){const e=G.ex[G.player],P=G.C[G.player];if(!e||G.pc<2||G.
 // Turno financiero
 function finTurn(e){const P=G.C[G.player],f=G.fin;if(f.avgR==null)f.avgR=mktRate(P);
   f.avgR+=(mktRate(P)-f.avgR)*.04;f.res*=1.006;
-  f.inf+=((2+[2.2,0,-1.2][f.cb]+(P.debt>120?1:0)+(e.g>5?1:0)+(f.dflt>0?6:0))-f.inf)*.25+R(-.3,.3);f.inf=cl(f.inf,-2,80);
+  f.anch=(f.anch||0)*(f.cb===2?.94:f.cb===1?.975:.99);f.inf+=((2+[2.2,0,-1.2][f.cb]+(P.debt>120?1:0)+(e.g>5?1:0)+(f.dflt>0?6:0)+f.anch)-f.inf)*.25+R(-.3,.3);f.inf=cl(f.inf,-2,80);
   ['dflt','imf','wb'].forEach(k=>{if(f[k]>0)f[k]--});
   f.loans.forEach(l=>l.t--);f.loans.filter(l=>l.t<=0).forEach(l=>{if(f.res>=l.amt){f.res-=l.amt;P.debt=Math.max(0,P.debt-l.amt/P.gdp*100);log(`Vence y se devuelve el préstamo de ${l.n}.`)}else log(`Vence el préstamo de ${l.n}: se refinancia en los mercados.`)});f.loans=f.loans.filter(l=>l.t>0);
   f.lent.forEach(l=>{const c=G.C[l.c];l.frz=!c||!OWN[l.c]?.length||enemyOfPlayer(l.c);if(l.frz)return;l.t--;
@@ -4372,8 +4386,8 @@ function renderPanel(){const el=$('#panel');document.body.classList.toggle('pop'
     if(s==='bud'){const b=budget();
       h+=`<div class="sec"><h3>Presupuesto anual <small>% del PIB</small></h3><div class="card">
      <div class="row"><span>Impuestos</span><span class="pos">${num(b.rev)}%</span></div>${b.lnt>0?`<div class="row"><span>Intereses cobrados</span><span class="pos">${num(b.lnt,2)}%</span></div>`:''}${b.div>0?`<div class="row"><span>Dividendos exteriores</span><span class="pos">${num(b.div,2)}%</span></div>`:''}${b.soe>0?`<div class="row"><span>Beneficios de empresas estatales</span><span class="pos">${num(b.soe,2)}%</span></div>`:''}
-     <div class="stack"><i style="flex:${b.soc};background:#e08a72"></i><i style="flex:${b.hea};background:#d6a27a"></i><i style="flex:${b.edu};background:#a8c48a"></i><i style="flex:${b.pen};background:#9b8ac2"></i><i style="flex:${b.adm};background:#8a9aa0"></i><i style="flex:${b.mil};background:#9fb38a"></i><i style="flex:${b.int};background:#c58ad9"></i>${b.sub>0?`<i style="flex:${b.sub};background:#d9b86c"></i>`:''}</div>
-     <div class="legend" style="margin-bottom:6px"><span><i class="sw" style="background:#e08a72"></i>Prestaciones ${num(b.soc)}</span><span><i class="sw" style="background:#d6a27a"></i>Sanidad ${num(b.hea)}</span><span><i class="sw" style="background:#a8c48a"></i>Educación ${num(b.edu)}</span><span><i class="sw" style="background:#9b8ac2"></i>Pensiones ${num(b.pen)}</span><span><i class="sw" style="background:#8a9aa0"></i>Administración ${num(b.adm)}</span><span><i class="sw" style="background:#9fb38a"></i>Defensa ${num(b.mil)}</span><span><i class="sw" style="background:#c58ad9"></i>Intereses ${num(b.int)}</span>${b.sub>0?`<span><i class="sw" style="background:#d9b86c"></i>Subsidios ${num(b.sub)}</span>`:''}</div>
+     <div class="stack"><i style="flex:${b.soc};background:#e08a72"></i><i style="flex:${b.hea};background:#d6a27a"></i><i style="flex:${b.edu};background:#a8c48a"></i><i style="flex:${b.pen};background:#9b8ac2"></i><i style="flex:${b.adm};background:#8a9aa0"></i><i style="flex:${b.mil};background:#9fb38a"></i><i style="flex:${b.int};background:#c58ad9"></i>${b.sub>0?`<i style="flex:${b.sub};background:#d9b86c"></i>`:''}${b.oth>0?`<i style="flex:${b.oth};background:#6f7f8c"></i>`:''}</div>
+     <div class="legend" style="margin-bottom:6px"><span><i class="sw" style="background:#e08a72"></i>Prestaciones ${num(b.soc)}</span><span><i class="sw" style="background:#d6a27a"></i>Sanidad ${num(b.hea)}</span><span><i class="sw" style="background:#a8c48a"></i>Educación ${num(b.edu)}</span><span><i class="sw" style="background:#9b8ac2"></i>Pensiones ${num(b.pen)}</span><span><i class="sw" style="background:#8a9aa0"></i>Administración ${num(b.adm)}</span><span><i class="sw" style="background:#9fb38a"></i>Defensa ${num(b.mil)}</span><span><i class="sw" style="background:#c58ad9"></i>Intereses ${num(b.int)}</span>${b.sub>0?`<span><i class="sw" style="background:#d9b86c"></i>Subsidios ${num(b.sub)}</span>`:''}${b.oth>0?`<span title="Infraestructuras, administración territorial y programas heredados"><i class="sw" style="background:#6f7f8c"></i>Otros gastos ${num(b.oth)}</span>`:''}</div>
      <div class="row"><span>Saldo</span><span class="${b.bal>=0?'pos':'neg'}">${pct(b.bal)}</span></div></div></div>
      <div class="sec"><h3>Aprobación <small>histórico</small></h3>${spark(G.hist.map(x=>x[2]),'#e0be62')}</div>`}
     h+='</div>'}
