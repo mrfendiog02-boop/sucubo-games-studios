@@ -224,7 +224,7 @@ textarea{min-height:110px;resize:vertical}
 #bOwn{fill:none;stroke:rgba(10,16,18,.9);stroke-width:1.5;vector-effect:non-scaling-stroke;pointer-events:none;stroke-linejoin:round}
 #bSel{fill:none;stroke:#fff;stroke-width:2.4;vector-effect:non-scaling-stroke;pointer-events:none;stroke-linejoin:round;filter:drop-shadow(0 0 3px rgba(255,255,255,.6))}
 #bSelP{fill:none;stroke:rgba(255,255,255,.85);stroke-width:1.2;stroke-dasharray:3 2;vector-effect:non-scaling-stroke;pointer-events:none}
-#gL text{fill:rgba(255,252,240,.82);font-family:Spectral,Georgia,serif;font-weight:600;text-anchor:middle;dominant-baseline:central;pointer-events:none;paint-order:stroke;stroke:rgba(20,16,10,.38);stroke-width:.35px;text-transform:uppercase}
+#gL text{fill:rgba(255,250,236,.84);font-family:Cinzel,Spectral,Georgia,serif;font-weight:600;text-anchor:middle;dominant-baseline:central;pointer-events:none;paint-order:stroke;stroke:rgba(18,14,10,.34);stroke-width:.32px;stroke-linejoin:round;text-transform:uppercase}#gL defs path{fill:none;stroke:none}
 #terr{mix-blend-mode:multiply;pointer-events:none}
 .flag{width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
 .fl{display:inline-block;width:20px;height:15px;border-radius:3px;overflow:hidden;flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.15);vertical-align:-2px;background:#333}
@@ -338,7 +338,7 @@ details summary{list-style:none}details summary::-webkit-details-marker{display:
 .crow{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--hair)}.crow b{font-size:13.5px}.crow small{display:block;font-size:11.5px;color:var(--mute);line-height:1.45}.crow .btn{flex:none}
 .apps button{min-width:0;font-size:12.5px;padding:6px}
 #map[data-z="2"] #bProv{stroke:rgba(10,18,20,.5);stroke-width:.8}#map[data-z="3"] #bProv{stroke:rgba(10,18,20,.6);stroke-width:1}
-#gPN text{font-family:Spectral,serif;font-weight:600;font-size:var(--pf,1px);fill:rgba(20,22,24,.62);text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:rgba(255,255,255,.25);stroke-width:calc(var(--pf,1px)*.18);stroke-linejoin:round}#gPN{display:none}#map[data-zz="2"] #gPN{display:inline}
+#gPN text{font-family:Spectral,Georgia,serif;font-weight:500;font-size:var(--pf,1px);fill:rgba(26,26,22,.58);text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:rgba(255,255,255,.32);stroke-width:calc(var(--pf,1px)*.2);stroke-linejoin:round;text-transform:uppercase;letter-spacing:.07em}#gPN{display:none}#map[data-zz="2"] #gPN{display:inline}
 #bGlow{stroke-linejoin:round}#map[data-z="2"] #bGlow{stroke-opacity:.12}#map[data-z="3"] #bGlow{display:none}
 
 .smode{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}.smode button{display:flex;gap:8px;align-items:center;text-align:left;padding:7px 8px;border-radius:12px;border:1px solid var(--hair);background:rgba(255,255,255,.03);color:inherit;cursor:pointer;min-width:0}.smode button.on{border-color:var(--acc);background:rgba(232,96,63,.13)}.smode .fav{width:30px;height:30px}.smode b{display:block;font-size:12.5px}.smode small{display:block;font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.smode span{min-width:0}
@@ -774,7 +774,7 @@ svg.ledc .gl{stroke:rgba(255,255,255,.07)}
 #bOwn{stroke:rgba(30,24,18,.62)!important;stroke-width:1.15!important}
 #bProv{stroke:rgba(25,22,18,.13)!important;stroke-width:.6!important}
 #bCoast{stroke:rgba(18,44,58,.75)!important;stroke-width:1!important}
-#gL text{fill:rgba(255,251,238,.9);stroke:rgba(24,18,10,.42)}
+#gL text{fill:rgba(255,251,238,.88);stroke:rgba(24,18,10,.4)}
 
 /* ===== Interfaz transparente (cristal) ===== */
 :root{--glass:rgba(14,21,27,.5)}
@@ -801,7 +801,9 @@ body.noblur .panel.glass,body.noblur .ccard.glass,body.noblur .mc.glass{backgrou
 /* rendimiento: la barra superior y el carril son translúcidos sin desenfoque (el desenfoque se recalcula en cada fotograma del mapa) */
 header.top.glass,nav.rail.glass{backdrop-filter:none;-webkit-backdrop-filter:none;background:linear-gradient(180deg,rgba(18,26,33,.82),rgba(12,18,24,.78))}
 #waves i,#clouds i{backface-visibility:hidden}
-</style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&display=swap"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Fredoka:wght@600&family=JetBrains+Mono:wght@500&display=swap"></head><body>
+/* cola de obras plegable */
+details.qsec>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px}details.qsec>summary::-webkit-details-marker{display:none}details.qsec>summary h3{margin:0;flex:1}details.qsec>summary::after{content:'▾';opacity:.6;font-size:12px;transition:transform .2s}details.qsec:not([open])>summary::after{transform:rotate(-90deg)}
+</style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&display=swap"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Fredoka:wght@600&family=JetBrains+Mono:wght@500&display=swap"></head><body>
 <div id="mapwrap"><div id="waves" aria-hidden="true"><i class="w1"></i><i class="w2"></i><i class="w3"></i></div><svg id="map" viewBox="0 0 1000 520" preserveAspectRatio="xMidYMid meet">
 <defs>
  <radialGradient id="oceanG" cx="50%" cy="45%" r="65%"><stop offset="0" stop-color="#2b6a88"/><stop offset=".55" stop-color="#1f5172"/><stop offset="1" stop-color="#153c57"/></radialGradient>
@@ -1810,14 +1812,20 @@ function renderMap(){drawIcons();{const m=document.getElementById('map');if(m&&m
   $('#mleg').innerHTML=`<div class="legend">${lg[mode]}</div>`;$('#ticker').textContent=G.news}
 const NB=topojson.neighbors(TOPO.objects.p.geometries);
 function mainComp(list){const set=new Set(list),seen=new Set();let best=[],bA=-1;list.forEach(s=>{if(seen.has(s))return;const comp=[],st=[s];seen.add(s);while(st.length){const i=st.pop();comp.push(i);NB[i].forEach(n=>{if(set.has(n)&&!seen.has(n)){seen.add(n);st.push(n)}})}const a=comp.reduce((t,i)=>t+PROV[i].a,0);if(a>bA){bA=a;best=comp}});return best}
-function labels(){let h='';alive().forEach(c=>{const l=mainComp(OWN[c.id]);let A=0,x=0,y=0;l.forEach(i=>{const p=PROV[i];A+=p.a;x+=p.x*p.a;y+=p.y*p.a});if(A<1.5)return;x/=A;y/=A;
+function labels(){let h='',d='';alive().forEach(c=>{const l=mainComp(OWN[c.id]);let A=0,x=0,y=0;l.forEach(i=>{const p=PROV[i];A+=p.a;x+=p.x*p.a;y+=p.y*p.a});if(A<.4)return;x/=A;y/=A;
   let cxx=0,cyy=0,cxy=0;l.forEach(i=>{const p=PROV[i],w=p.a/A;cxx+=w*(p.m[0]+(p.x-x)**2);cyy+=w*(p.m[1]+(p.y-y)**2);cxy+=w*(p.m[2]+(p.x-x)*(p.y-y))});
   let th=.5*Math.atan2(2*cxy,cxx-cyy);const tr=(cxx+cyy)/2,df=Math.sqrt(((cxx-cyy)/2)**2+cxy**2),l1=tr+df,l2=Math.max(.01,tr-df);
-  let deg=th*180/Math.PI;if(deg>90)deg-=180;if(deg<-90)deg+=180;deg=cl(deg,-60,60);
+  let deg=th*180/Math.PI;if(deg>90)deg-=180;if(deg<-90)deg+=180;
+  // países casi redondos o pequeños: etiqueta horizontal; alargados: siguen su eje (máx. 70°)
+  const elong=Math.sqrt(l1/l2);if(elong<1.35)deg=0;deg=cl(deg,-70,70);
   const name=nm(c.id).toUpperCase(),L=Math.sqrt(l1)*3.1,T=Math.sqrt(l2)*2.2,n=name.length;
-  const fs=Math.min(L/(n*.82),T*.95,30);if(fs<1.3)return;
-  h+=`<text transform="translate(${rd(x)},${rd(y)}) rotate(${rd(deg)})" font-size="${rd(fs)}" letter-spacing="${rd(fs*.22)}" data-fs="${rd(fs)}">${esc(name)}</text>`});
-  $('#gL').innerHTML=h;setVB()}
+  const fs=Math.min(L/(n*1.02),T*.9,24);if(fs<.45)return;
+  // curvatura: ajuste de una parábola al eje principal (como los rótulos de los atlas)
+  const ux=Math.cos(deg*Math.PI/180),uy=Math.sin(deg*Math.PI/180);let st=0,sq=0;l.forEach(i=>{const p=PROV[i],dx=p.x-x,dy=p.y-y,t=dx*ux+dy*uy,sv=-dx*uy+dy*ux,w=p.a/A;st+=w*t*t*sv;sq+=w*t*t*t*t});
+  const hh=Math.max(L/2,fs*n*.52);let k=sq>0?st/sq:0;const sag=cl(k*hh*hh,-T*.35,T*.35);
+  d+=`<path id="lp_${c.id}" d="M${rd(-hh)},${rd(sag)} Q0,${rd(-sag)} ${rd(hh)},${rd(sag)}"/>`;
+  h+=`<text transform="translate(${rd(x)},${rd(y)}) rotate(${rd(deg)})" font-size="${rd(fs)}" letter-spacing="${rd(fs*.22)}" data-fs="${rd(fs)}"><textPath href="#lp_${c.id}" startOffset="50%">${esc(name)}</textPath></text>`});
+  $('#gL').innerHTML=`<defs>${d}</defs>`+h;setVB()}
 
 // ---------- Red social «Ágora» y asesor de Estado ----------
 const MEDIA=[['Diario Global','diarioglobal'],['Agencia Orbis','orbis_news'],['El Observador Mundial','observador'],['Canal 24 Mundo','c24mundo'],['Crónica Diplomática','cronicadiplo']];
@@ -1961,7 +1969,7 @@ function drawNature(){
   const seg=e=>e.map(([a,b])=>{const A=CITY[a],B=CITY[b],mx=(A[0]+B[0])/2+(B[1]-A[1])*.08,my=(A[1]+B[1])/2-(B[0]-A[0])*.08;return`M${A[0]},${A[1]}Q${rd(mx)},${rd(my)} ${B[0]},${B[1]}`}).join('');
   
   drawCities();
-  $('#gPN').innerHTML=PROV.map(p=>p.cn===p.n?'':`<text x="${p.x}" y="${p.y}">${esc(p.n)}</text>`).join('')}
+  $('#gPN').innerHTML=PROV.map(p=>{if(p.cn===p.n)return'';const w=Math.sqrt(Math.max(p.m[0],.01))*3.2,k=rd(cl(.75+Math.sqrt(p.a)*.1,.75,1.3));let ls=[p.n];if(p.n.length>11){const sp=[...p.n].map((c,i)=>c===' '||c==='-'?i:-1).filter(i=>i>0);if(sp.length){const m=sp.reduce((b,i)=>Math.abs(i-p.n.length/2)<Math.abs(b-p.n.length/2)?i:b,sp[0]);ls=[p.n.slice(0,m+(p.n[m]==='-'?1:0)).trim(),p.n.slice(m+1).trim()]}}const longest=Math.max(...ls.map(l=>l.length));if(longest*k*.58>w*1.9)return'';const y0=p.y-Math.min(1.2,Math.sqrt(p.a)*.25)-(ls.length-1)*k*.55;return `<text x="${p.x}" y="${rd(y0)}" style="font-size:calc(var(--pf,1px)*${k})">${ls.map((l,i)=>`<tspan x="${p.x}" dy="${i?k*1.1+'em':0}">${esc(l)}</tspan>`).join('')}</text>`}).join('')}
 
 
 // ---------- Ciudades: edificios según desarrollo y tamaño; etiquetas por importancia ----------
@@ -2318,7 +2326,7 @@ function build(id,prov){const x=indById(id),P=G.C[G.player];if(!x||(x[7]&&!has(x
   pay(c);G.blds=G.blds||[];const city=PROV[prov]?.n||nm(G.player);const tt=Math.max(1,x[4]-(has('imp')?1:0));G.blds.push({t:id,p:prov,turns:tt,t0:tt,mode:G.bmode||'est',n:`${x[1]} de ${city}`,cost:c});
   log(`Comienzan las obras: ${x[1]} de ${city} (${fmt(c)} $${G.bmode==='ppp'?', con capital privado':''}).`);if(!build.quiet)toast(`🏗 Obras en marcha: ${esc(x[1])} de ${esc(city)}`);save();renderAll()}
 function build3(id){const own=OWN[G.player]||[];const ps=[G.bprov,...own.filter(i=>i!==G.bprov).sort((a,b)=>(G.pe[b]||0)-(G.pe[a]||0))].filter(i=>i!=null).slice(0,3);build.quiet=1;ps.forEach(p=>build(id,p));build.quiet=0;const x=indById(id);toast(`🏗 ${ps.length} obras de ${esc(x[1].toLowerCase())} en marcha`)}
-function bldFast(i){const b=(G.blds||[])[i];if(!b||b.turns<=1||G.pc<1)return;G.pc-=1;const extra=b.cost*.3;pay(extra);b.turns=1;log(`Obras aceleradas: ${b.n} (${fmt(extra)} $ extra).`);toast(`⏩ ${esc(b.n)} se inaugura el próximo trimestre`);save();renderAll()}
+function bldFast(i,quiet){const b=(G.blds||[])[i];if(!b||b.turns<=1||G.pc<1)return;G.pc-=1;const extra=b.cost*.3;pay(extra);b.turns=1;log(`Obras aceleradas: ${b.n} (${fmt(extra)} $ extra).`);if(!quiet){toast(`⏩ ${esc(b.n)} se inaugura el próximo trimestre`);save();renderAll()}}
 function finishBuilds(){fabTurn();const P=G.C[G.player];(G.blds||[]).forEach(b=>{if(b.turns<=0)return;b.turns--;if(b.turns>0)return;const x=indById(b.t),e=x[5],out=b.cost/(b.mode==='ppp'?.5:1)*1.4*(has('qfab')?1.3:1);
   const s=G.sec[x[2]];s.sh=(s.sh*P.gdp+out)/(P.gdp+out);const tot=SECT.reduce((a,[k])=>a+G.sec[k].sh,0);SECT.forEach(([k])=>G.sec[k].sh/=tot);
   P.gdp+=out;if(e.res)G.pbonus[e.res[0]]+=e.res[1];if(e.st)P.stab+=1;P.stab+=1;G.igm[x[6]]+=1.5;
@@ -2391,13 +2399,15 @@ function industryTab(){const P=G.C[G.player],own=OWN[G.player]||[],bp=G.bprov!=n
   const all=G.blds||[],q=all.map((b,i)=>[b,i]).filter(([b])=>b.turns>0),ok=all.filter(b=>b.turns<=0),grp={};ok.forEach(b=>{(grp[b.t]=grp[b.t]||[]).push(b)});
   const gen=ok.reduce((s,b)=>s+(b.out||b.cost/(b.mode==='ppp'?.5:1)*1.4),0),bs=G.bsec||'all';
   let h=`<div class="kpi" style="grid-template-columns:repeat(3,1fr)"><div><b class="pos">${ok.length}</b><small>Industrias operativas</small></div><div><b>${q.length}</b><small>Obras en cola</small></div><div><b>${fmt(gen)} $</b><small>PIB que generan</small></div></div>`;
-  h+=`<div class="sec"><h3>Cola de obras <small>${q.length?'al terminar salen de la cola':'vacía'}</small></h3>${q.map(([b,i])=>{const t0=b.t0||Math.max(b.turns,indById(b.t)[4]),pr=(t0-b.turns)/t0*100;return`<div class="bq"><span class="bqi">${iemo(b.t)}</span><div style="flex:1;min-width:0"><b>${esc(b.n)}</b><small class="note" style="display:block">${b.turns} trim. restante${b.turns>1?'s':''} · ${b.mode==='ppp'?'público-privada':'estatal'}</small><div class="pbar" style="margin-top:5px"><i style="width:${Math.max(6,pr)}%"></i></div></div>${b.turns>1?`<button class="btn" data-bfast="${i}" ${G.pc<1||G.over?'disabled':''} title="Paga un 30% más y se inaugura el próximo trimestre">⏩ Acelerar · 1 PC</button>`:'<span class="chip pos">Próximo trim.</span>'}</div>`}).join('')||'<p class="empty">No hay obras en marcha. Elige una industria abajo y pulsa Construir.</p>'}</div>`;
-  h+=`<div class="sec"><h3>Tus industrias <small>${ok.length} operativas · se ven en el mapa</small></h3>${Object.keys(grp).length?`<div class="bown">${Object.entries(grp).map(([t,l])=>{const x=indById(t);return`<div class="bo" style="--c:${SECCOL[x[2]]}" title="${esc(l.map(b=>b.n).join('\n'))}"><span>${iemo(t)}</span><div><b>${esc(x[1])}${l.length>1?` <em>×${l.length}</em>`:''}</b><small>${esc([...new Set(l.map(b=>PROV[b.p]?.n||''))].filter(Boolean).slice(0,3).join(', '))}${l.length>3?'…':''}</small></div></div>`}).join('')}</div>`:'<p class="empty">Aún no tienes industrias terminadas.</p>'}</div>`;
   h+=`<div class="sec"><h3>Construir <small>${IND.length} tipos de industria</small></h3><div class="card"><div class="row"><span class="note">Dónde</span><select id="bldProv" style="width:auto;min-height:36px;padding:4px 8px;font-size:13px">${own.map(i=>`<option value="${i}" ${i===bp?'selected':''}>${esc(PROV[i].n||nm(PROV[i].c))}${i===CAP[G.player]?' (capital)':''}</option>`).join('')}</select></div>
   <div class="seg" style="margin-top:6px"><button data-bmode="est" class="${G.bmode!=='ppp'?'on':''}">Estatal</button><button data-bmode="ppp" class="${G.bmode==='ppp'?'on':''}">Público-privada (−50%)</button></div>
   <p class="note" style="margin:6px 0 0">Pulsa <b>Construir</b> y la obra entra en la cola; <b>×3</b> la levanta a la vez en tus 3 provincias principales. También puedes tocar un icono de industria en el mapa para construir en esa provincia.</p></div>
   <div class="seg fseg" style="margin-top:10px"><button data-bsec="all" class="${bs==='all'?'on':''}">Todas</button>${SECT.map(([k,n])=>`<button data-bsec="${k}" class="${bs===k?'on':''}">${n}</button>`).join('')}</div>
   <div class="pgrid bgrid">${IND.filter(x=>bs==='all'||x[2]===bs).map(x=>{const lock=x[7]&&!has(x[7]),c=indCost(x),n=grp[x[0]]?.length||0,tt=Math.max(1,x[4]-(has('imp')?1:0));return`<div class="pc bc${lock?' lock':''}" style="--c:${SECCOL[x[2]]}"><div class="bch"><span>${iemo(x[0])}</span>${n?`<em>×${n}</em>`:''}</div><div class="pcb"><b>${x[1]}</b><small>${indDesc(x)}</small><div class="chips"><span class="chip">${tt} trim.</span><span class="chip">${SECT.find(s=>s[0]===x[2])[1]}</span>${lock?`<span class="chip neg">🔒 ${esc(techById(x[7])[1])}</span>`:''}</div><div class="mb" style="margin-top:auto"><button class="btn pri" data-bld="${x[0]}" ${lock||G.over?'disabled':''}>Construir · ${fmt(c)} $</button><button class="btn" data-bld3="${x[0]}" ${lock||G.over||own.length<2?'disabled':''} title="Construir en tus 3 provincias principales">×3</button></div></div></div>`}).join('')}</div></div>`;
+  // cola agrupada por tipo y plazo, para que la lista no empuje el constructor fuera de la vista
+  {const gq={};q.forEach(([b,i])=>{const k=b.t+'|'+b.turns+'|'+(b.mode||'est');(gq[k]=gq[k]||{b,is:[],ps:[]});gq[k].is.push(i);gq[k].ps.push(PROV[b.p]?.n||'')});const rows=Object.values(gq).sort((x,y)=>x.b.turns-y.b.turns);const nxt=q.filter(([b])=>b.turns<=1).length;
+  h+=`<details class="sec qsec" ${G.qopen?'open':''} data-qtog><summary><h3>Cola de obras <small>${q.length?`${q.length} obra${q.length>1?'s':''} · ${rows.length} tipo${rows.length>1?'s':''}${nxt?` · ${nxt} se inaugura${nxt>1?'n':''} el próximo trimestre`:''}`:'vacía'}</small></h3></summary>${rows.map(r=>{const b=r.b,t0=b.t0||Math.max(b.turns,indById(b.t)[4]),pr=(t0-b.turns)/t0*100,x=indById(b.t);return`<div class="bq"><span class="bqi">${iemo(b.t)}</span><div style="flex:1;min-width:0"><b>${esc(x[1])}${r.is.length>1?` <em>×${r.is.length}</em>`:''}</b><small class="note" style="display:block">${esc([...new Set(r.ps)].filter(Boolean).slice(0,4).join(', '))}${new Set(r.ps).size>4?'…':''} · ${b.turns} trim. restante${b.turns>1?'s':''} · ${b.mode==='ppp'?'público-privada':'estatal'}</small><div class="pbar" style="margin-top:5px"><i style="width:${Math.max(6,pr)}%"></i></div></div>${b.turns>1?`<button class="btn" data-bfast="${r.is.join(',')}" ${G.pc<r.is.length||G.over?'disabled':''} title="Paga un 30% más y se inaugura el próximo trimestre">⏩ Acelerar · ${r.is.length} PC</button>`:'<span class="chip pos">Próximo trim.</span>'}</div>`}).join('')||'<p class="empty">No hay obras en marcha. Elige una industria arriba y pulsa Construir.</p>'}</details>`;}
+  h+=`<div class="sec"><h3>Tus industrias <small>${ok.length} operativas · se ven en el mapa</small></h3>${Object.keys(grp).length?`<div class="bown">${Object.entries(grp).map(([t,l])=>{const x=indById(t);return`<div class="bo" style="--c:${SECCOL[x[2]]}" title="${esc(l.map(b=>b.n).join('\n'))}"><span>${iemo(t)}</span><div><b>${esc(x[1])}${l.length>1?` <em>×${l.length}</em>`:''}</b><small>${esc([...new Set(l.map(b=>PROV[b.p]?.n||''))].filter(Boolean).slice(0,3).join(', '))}${l.length>3?'…':''}</small></div></div>`}).join('')}</div>`:'<p class="empty">Aún no tienes industrias terminadas.</p>'}</div>`;
   return h}
 function companiesTab(){const P=G.C[G.player];
   return`<div class="sec"><h3>Empresas nacionales <small>${G.cos.filter(c=>c.st).length} estatales de ${G.cos.length}</small></h3><div class="rcgrid">${G.cos.map((c,i)=>coCard(c,i)).join('')}</div>${[].map((c,i)=>`<div class="co"><div><b>${esc(c.n)}</b><small>${SECT.find(x=>x[0]===c.s)[1]} · ${fmt(c.v)} $ · ${c.st?'<span style="color:var(--gold)">Estatal</span>':'Privada'}${c.mine?' · creada por ti':''}</small></div><div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">${c.st?`<button class="btn" data-priv="${i}" ${G.pc<2||G.over?'disabled':''}>Privatizar · 2 PC</button>`:`<button class="btn" data-buyd="${i}" ${G.pc<1||G.over?'disabled':''}>Comprar ${fmt(c.v)} $</button><button class="btn" data-nat="${i}" ${G.pc<3||G.over?'disabled':''}>Expropiar · 3 PC</button>`}</div></div>`).join('')}
@@ -4441,7 +4451,7 @@ function renderPanel(){const el=$('#panel');document.body.classList.toggle('pop'
   if(panel==='obj'){const sp=spherePower()/worldPower(),eg=P.gdp/worldGDP();const o=[['Conquista mundial · victoria',`Controla el 35% de las provincias del mundo (${Math.round(provShare()*100)}%)`,provShare()/.35],['Hito: tecnología de frontera',`Investiga las 7 tecnologías finales (${FINT.filter(has).length}/7)`,FINT.filter(has).length/7],['Hito: primera potencia nuclear',`Ten más ojivas que todas las demás potencias juntas: ${myNuk().toLocaleString('es')} frente a ${othNuk().toLocaleString('es')} (mín. 1.000; requiere Disuasión nuclear)`,myNuk()/Math.max(1000,othNuk()+1)],['Hito: hegemonía','Tu bloque reúne el 55% del poder mundial',sp/.55],['Hito: primera economía','Tu PIB alcanza el 35% del mundial',eg/.35]];
     h=head('Objetivos','Sin límite de turnos · única victoria: conquista · los hitos no terminan la partida')+`<div class="pb"><div class="sec">${o.map(([t,d,v])=>`<div class="card"><div class="row"><span><b style="font-weight:600">${t}</b></span><span>${Math.round(cl(v,0,1)*100)}%</span></div><span class="note">${d}</span>${bar(v*100,'var(--acc)')}</div>`).join('')}</div>
     <div class="sec"><h3>Ranking de poder</h3>${alive().sort((a,b)=>power(b)-power(a)).slice(0,12).map((c,i)=>`<div class="row" style="${c.id===G.player?'color:var(--acc);font-weight:600':''}"><span style="display:flex;gap:7px;align-items:center">${i+1}. ${fl(c.id)} ${esc(nm(c.id))}</span><span>${num(power(c)/worldPower()*100)}%</span></div>`).join('')}</div></div>`}
-  el.innerHTML=h;if(panel==='adv'){const cb=$('#chatBox');if(cb&&G.chat.length)cb.scrollTop=cb.scrollHeight}subFit(el)}
+  {const key=panel+'/'+(sub[panel]||''),pb0=el.querySelector('.pb'),keep=renderPanel.key===key?(pb0?pb0.scrollTop:el.scrollTop):0;renderPanel.key=key;el.innerHTML=h;if(keep){const pb=el.querySelector('.pb');if(pb)pb.scrollTop=keep;else el.scrollTop=keep}}if(panel==='adv'){const cb=$('#chatBox');if(cb&&G.chat.length)cb.scrollTop=cb.scrollHeight}subFit(el)}
 function subFit(el){el.querySelectorAll('.sub').forEach(s=>{const o=s.scrollWidth>s.clientWidth+2;s.classList.toggle('ovf',o);if(o){const on=s.querySelector('.on');if(on&&(on.offsetLeft+on.offsetWidth>s.clientWidth||on.offsetLeft<s.scrollLeft))s.scrollLeft=on.offsetLeft-24}const upd=()=>s.classList.toggle('end',s.scrollLeft+s.clientWidth>=s.scrollWidth-4);upd();s.onscroll=upd})}
 function renderCard(){const el=$('#ccard');if(!G||!sel||!G.C[sel]){el.classList.add('hide');return}el.classList.remove('hide');
   const id=sel,c=G.C[id],me=id===G.player,I=IDEO[c.lead.i]||IDEO.cen,pv=selP!=null?PROV[selP]:null;
@@ -4546,13 +4556,14 @@ $('#ccard').addEventListener('click',e=>{const cr=e.target.closest('[data-crisis
   if(e.target.closest('[data-closec]')){sel=null;selP=null;renderAll()}
   if(e.target.closest('#bDchat'))openDchat(sel);
   if(e.target.closest('#bAsk')){const t=nm(sel);panel='ord';if(innerWidth<760){sel=null;selP=null}renderAll();const x=$('#oTxt');x.value=`Respecto a ${t}: `;x.focus()}});
+$('#panel').addEventListener('toggle',e=>{if(e.target&&e.target.hasAttribute&&e.target.hasAttribute('data-qtog')&&G)G.qopen=e.target.open},true);
 $('#panel').addEventListener('click',e=>{const b=e.target.closest('button,[data-sel]');if(!b||!G)return;const P=G.C[G.player];if(sdClick(b))return;if(luxClick(b)||cheatClick(b)||invClick(b)||socClick(b)||criClick(b)||unClick(b)||ledClick(b)||spyClick(b))return;if(b.dataset.goto){panel=b.dataset.goto;renderAll();return}if(b.dataset.govto){govChange(b.dataset.govto);return}if(congClick(b)||pxClick(b)||tokClick(b)||cabClick(b)||setClick(b)||royClick(b))return;if(b.dataset.speech){speech();return}if(b.dataset.legai){legacyAI();return}if(!inPower()&&['gov','eco','fin','tech','dip','army','ord','int'].includes(panel)&&b.tagName==='BUTTON'&&!b.dataset.sub&&!b.hasAttribute('data-close')){toast('Ya no gobiernas: no puedes tomar decisiones de Estado.');return}if(lifeClick(b))return;if(expClick(b))return;if(b.dataset.megaf){G.megaF=b.dataset.megaf;renderPanel();return}if(b.dataset.mega){megaStart(b.dataset.mega);return}if(panel==='mkt'){const d=b.dataset;if(!inPower()&&!d.sub&&!b.hasAttribute('data-close')&&!((d.cbuy||d.csell||'').startsWith('hp'))){toast('Ya no gobiernas: solo puedes operar con tu patrimonio personal.');return}if(marketClick(b))return}if(panel==='soc'&&socialClick(b))return;
   if(b.dataset.close!==undefined){panel=null;renderAll();return}
   if(b.dataset.sub){const[a,v]=b.dataset.sub.split(':');sub[a]=v;renderPanel();return}
   if(b.dataset.sel){sel=b.dataset.sel;selP=null;if(innerWidth<760)panel=null;focusOn(sel);renderAll();return}
   if(b.dataset.law)changeLaw(b.dataset.law,+b.dataset.v);
   if(b.dataset.int){const[k,w,sd]=b.dataset.int.split(':');intervene(k,+w,sd)}
-  if(b.dataset.bld)build(b.dataset.bld,G.bprov);if(b.dataset.bld3)build3(b.dataset.bld3);if(b.dataset.bfast)bldFast(+b.dataset.bfast);if(b.dataset.bsec){G.bsec=b.dataset.bsec;renderPanel()}if(b.dataset.bmode){G.bmode=b.dataset.bmode;renderPanel()}
+  if(b.dataset.bld)build(b.dataset.bld,G.bprov);if(b.dataset.bld3)build3(b.dataset.bld3);if(b.dataset.bfast){const ids=b.dataset.bfast.split(',').map(Number);ids.forEach(i=>bldFast(i,true));toast(`⏩ ${ids.length>1?ids.length+' obras se inauguran':'Se inaugura'} el próximo trimestre`);save();renderAll()}if(b.dataset.bsec){G.bsec=b.dataset.bsec;renderPanel()}if(b.dataset.bmode){G.bmode=b.dataset.bmode;renderPanel()}
   if(b.dataset.buyd){const c=G.cos[+b.dataset.buyd];if(c&&G.pc>=1){G.pc-=1;pay(c.v);c.st=true;log(`El Estado compra ${c.n} por ${fmt(c.v)} $.`);save();renderAll()}}
   if(b.dataset.fbuy){const[i,s]=b.dataset.fbuy.split(':');fbuy(+i,+s)}if(b.dataset.fsell)fsell(+b.dataset.fsell);
   if(b.dataset.amort)amortize(+b.dataset.amort);if(b.dataset.issue)issue(+b.dataset.issue);if(b.dataset.cb)setCB(+b.dataset.cb);if(b.dataset.print)printMoney();if(b.dataset.default)defaultDebt();
@@ -4707,7 +4718,7 @@ function spyClick(b){const d=b.dataset,S=G&&spyInit();if(!S)return false;
   return false}
 addEventListener('change',e=>{if(G&&e.target.id==='spyT'){G.spyT=e.target.value;renderPanel()}});
 
-window.__cx={PROV,CAP,SHIPS,ROUTES,along,spyLaunch,spyTurn,spyInit,spyCh,checkEnd,rating,finTurn,get G(){return G},setSample:f=>{sampleFn=f},selC:id=>{sel=id;renderAll()},own:id=>OWN[id]?.length,budget:()=>budget(),econ:()=>econ(),intervene,declareWar,nextTurn,govApply,isMonarchy,govM};
+window.__cx={PROV,CAP,SHIPS,ROUTES,along,renderPanel,spyLaunch,spyTurn,spyInit,spyCh,checkEnd,rating,finTurn,get G(){return G},setSample:f=>{sampleFn=f},selC:id=>{sel=id;renderAll()},own:id=>OWN[id]?.length,budget:()=>budget(),econ:()=>econ(),intervene,declareWar,nextTurn,govApply,isMonarchy,govM};
 }
 
 </script></body></html>
