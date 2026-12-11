@@ -276,7 +276,7 @@ textarea{min-height:110px;resize:vertical}
 #forest{fill:rgba(28,58,30,.38)}#sand{fill:rgba(214,186,128,.42)}
 #gNat{mix-blend-mode:multiply;pointer-events:none}
 #lakes{fill:#174a57;stroke:rgba(8,22,26,.9);stroke-width:.6;vector-effect:non-scaling-stroke;pointer-events:none}
-#gRiv path{fill:none;stroke:#3d8ba1;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;pointer-events:none;opacity:.9}
+#gRiv path{fill:none;stroke:#4a9db3;stroke-width:var(--rw,1px);stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;pointer-events:none;opacity:.92}#gRiv path.rb{stroke:#1d4a5c;stroke-width:calc(var(--rw,1px) + 1.3px);opacity:.42}#map[data-z="2"] #gRiv path{stroke-width:calc(var(--rw,1px)*1.25)}#map[data-z="2"] #gRiv path.rb{stroke-width:calc(var(--rw,1px)*1.25 + 1.5px)}#map[data-z="3"] #gRiv path{stroke-width:calc(var(--rw,1px)*1.7)}#map[data-z="3"] #gRiv path.rb{stroke-width:calc(var(--rw,1px)*1.7 + 1.8px)}
 #gRiv path.flow{stroke:#9fd6e0;stroke-dasharray:2 10;animation:flow 2.4s linear infinite;opacity:.55}
 @keyframes flow{to{stroke-dashoffset:-24}}
 #gMnt{pointer-events:none}#mDark{fill:rgba(52,40,30,.55)}#mLight{fill:rgba(255,245,225,.32)}#mSnow{fill:rgba(255,255,255,.7)}
@@ -589,11 +589,11 @@ details.roy{margin-bottom:8px}details.roy summary{cursor:pointer;list-style:none
 /* Terreno pintado estilo gran estrategia: vegetación, desiertos y montañas bajo los colores políticos */
 #terrainImg{opacity:1}
 #map #gC path{fill-opacity:.62;transition:fill-opacity .25s}
-#map[data-mode="pol"] #gC path,#map[data-mode="bloc"] #gC path{fill-opacity:.5}
+#map[data-mode="pol"] #gC path,#map[data-mode="bloc"] #gC path{fill-opacity:.44}
 #map[data-mode="ideo"] #gC path,#map[data-mode="rel"] #gC path{fill-opacity:.7}
 #map #paper{display:none}
 #map #terr{opacity:.18}
-#map.relief #reliefImg{opacity:.7}
+#map.relief #reliefImg{opacity:.62}
 #mapwrap.noterrain #terrainImg{display:none}
 #mapwrap.noterrain #map #gC path{fill-opacity:1}
 
@@ -1963,7 +1963,7 @@ function drawNature(){
   const tree=FX.trees.map(([x,y])=>`M${x-.6},${y}a.6,.6 0 1,0 1.2,0a.6,.6 0 1,0 -1.2,0`).join('');$('#forest').setAttribute('d',tree);
   $('#sand').setAttribute('d',FX.sand.map(([x,y])=>`M${x-.35},${y}a.35,.35 0 1,0 .7,0a.35,.35 0 1,0 -.7,0`).join(''));
   const bk={};FX.riv.forEach(r=>{const w=r.w>1.1?1.8:r.w>.75?1.2:.8;(bk[w]=bk[w]||[]).push(r.d)});
-  $('#gRiv').innerHTML=Object.entries(bk).map(([w,ds])=>`<path d="${ds.join('')}" style="stroke-width:${w}px"/>`).join('');
+  {const ent=Object.entries(bk);$('#gRiv').innerHTML=ent.map(([w,ds])=>`<path class="rb" d="${ds.join('')}" style="--rw:${w}px"/>`).join('')+ent.map(([w,ds])=>`<path d="${ds.join('')}" style="--rw:${w}px"/>`).join('')}
   let dk='',lt='',sn='';FX.mnt.forEach(([x,y,s])=>{const h=s*1.25;dk+=`M${x-s},${y}L${x},${rd(y-h)}L${x+s},${y}Z`;lt+=`M${x-s},${y}L${x},${rd(y-h)}L${rd(x-s*.2)},${y}Z`;if(s>3.2)sn+=`M${rd(x-s*.28)},${rd(y-h*.72)}L${x},${rd(y-h)}L${rd(x+s*.28)},${rd(y-h*.72)}Z`});
   
   const seg=e=>e.map(([a,b])=>{const A=CITY[a],B=CITY[b],mx=(A[0]+B[0])/2+(B[1]-A[1])*.08,my=(A[1]+B[1])/2-(B[0]-A[0])*.08;return`M${A[0]},${A[1]}Q${rd(mx)},${rd(my)} ${B[0]},${B[1]}`}).join('');
