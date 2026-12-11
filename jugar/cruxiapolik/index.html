@@ -5405,8 +5405,9 @@ void main(){
   vec3 V=normalize(-uCamDir);vec3 Hh=normalize(uSun+V);
   float spec=pow(max(dot(n,Hh),0.0),40.0)*0.16;
   float fres=pow(1.0-max(dot(n,V),0.0),3.0);
-  col+=vec3(0.75,0.85,0.95)*fres*0.12+vec3(1.0,0.97,0.9)*spec;
-  col*=1.0+w*0.10;
+  float zf=smoothstep(2.5,7.0,uZ);
+  col+=vec3(0.75,0.85,0.95)*fres*0.12*zf+vec3(1.0,0.97,0.9)*spec*zf;
+  col*=1.0+w*0.035*zf;
   float foam=smoothstep(0.0,0.03,hh)*(1.0-land)*(0.55+0.45*sin(uT*1.4+hh*500.0));
   col=mix(col,vec3(0.88,0.94,0.96),foam*0.6);
   gl_FragColor=vec4(col,1.0-land);
@@ -5434,7 +5435,7 @@ function m3Init(){if(M3.ready||M3.fail)return;if(typeof THREE==='undefined'||!m3
   const gw=new THREE.PlaneGeometry(1,1,1,1);gw.rotateX(-Math.PI/2);
   const UW={uH:{value:tH},uHres:U.uHres,uHS:U.uHS,uOrg:U.uOrg,uSize:U.uSize,uShelf:{value:tS},uSun:{value:sun},uT:{value:0},uCamDir:{value:new THREE.Vector3(0,-1,0)},uZ:U.uZ,uPx:{value:1.6}};
   const wat=new THREE.Mesh(gw,new THREE.ShaderMaterial({uniforms:UW,vertexShader:M3_WAT_V,fragmentShader:M3_WAT_F,transparent:true}));wat.frustumCulled=false;wat.renderOrder=2;sc.add(wat);
-  Object.assign(M3,{r,sc,cam,U,UW,terr,wat,tT,ready:true});m3HeightInit();m3TreesInit();try{m3LoadModels()}catch(e){}
+  Object.assign(M3,{r,sc,cam,U,UW,terr,wat,tT,ready:true});m3Lights();m3HeightInit();m3TreesInit();try{m3LoadModels()}catch(e){}
   M3.loop=()=>{if(!M3.on){M3.raf=0;return}M3.raf=requestAnimationFrame(M3.loop);const now=performance.now();if(now-(M3.last||0)<33)return;M3.last=now;
     if(M3.tintDirty)m3Tint();if(M3.hData&&!M3.treesFirst&&M3.trees){M3.treesFirst=1;try{m3TreesUpdate();m3CitiesUpdate()}catch(e){console.warn('m3first',e)}}if(M3.hData&&G&&M3.cityKey!==m3CityKey()&&M3.treesFirst){try{m3CitiesUpdate()}catch(e){}}UW.uT.value=(now-M3.t0)/1000;m3Render()};
   }catch(e){console.warn('m3',e);M3.fail=true}}
@@ -5458,7 +5459,7 @@ function m3Tint(){if(!M3.ready||!G)return;M3.tintDirty=false;const x=M3.tctx,W=M
     if(p.oc&&(mode==='pol'||mode==='bloc'||mode==='rel')){x.save();x.clip(P);const c=p.oc===G.player?'#e8603f':baseCol(p.oc);x.strokeStyle=c;x.lineWidth=.45;x.beginPath();const b=PROV[i];const R=Math.sqrt(b.a)*2+4;for(let k=-R;k<R;k+=1.4){x.moveTo(b.x+k-R,b.y-R);x.lineTo(b.x+k+R,b.y+R)}x.stroke();x.restore()}});
   M3.tT.needsUpdate=true;M3.dirty=true}
 function m3Toggle(on){const wrap=$('#mapwrap');if(on){m3Init();if(!M3.ready){M3.on=false;wrap.classList.remove('m3');return}M3.on=true;wrap.classList.add('m3');M3.tintDirty=true;m3Sync();if(!M3.raf)M3.loop()}
-  else{M3.on=false;wrap.classList.remove('m3');wrap.style.setProperty('--tilt','0deg');if(M3.r){M3.r.setSize(2,2,false)}}}
+  else{M3.on=false;wrap.classList.remove('m3');wrap.classList.remove('m3near');wrap.style.setProperty('--tilt','0deg');if(M3.r){M3.r.setSize(2,2,false)}}}
 function m3Auto(){m3Toggle(OPT.m3!==false&&!M3.perfOff)}
 
 // ---------- Fase 2: alturas en JS, bosques instanciados y vehículos 3D ----------
