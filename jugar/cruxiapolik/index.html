@@ -824,6 +824,12 @@ details.qsec>summary{list-style:none;cursor:pointer;display:flex;align-items:cen
 
 #mapwrap.m3.m3near #gCity .cty image.b{display:none}
 #mapwrap.m3.m3near #gCity .cty text{transform:translate(0,calc(var(--cf,2.3px)*1.6))}
+
+/* ciudades en modo puntos */
+#gCity .cty.pt circle{r:calc(var(--cf,2.3px)*.42*var(--sz,1));fill:#f4e9cf;stroke:rgba(20,16,12,.85);stroke-width:.8;vector-effect:non-scaling-stroke;paint-order:stroke}
+#gCity .cty.pt.cap circle{fill:#ffd36b;r:calc(var(--cf,2.3px)*.6*var(--sz,1))}
+#gCity .cty.pt text{transform:none}
+#map[data-z="1"] #gCity .cty.pt.sm{display:none}
 </style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&display=swap"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Fredoka:wght@600&family=JetBrains+Mono:wght@500&display=swap"></head><body>
 <div id="mapwrap"><div id="waves" aria-hidden="true"><i class="w1"></i><i class="w2"></i><i class="w3"></i></div><svg id="map" viewBox="0 0 1000 520" preserveAspectRatio="xMidYMid meet">
 <defs>
@@ -6508,7 +6514,10 @@ function drawNature(){
 
 // ---------- Ciudades: edificios según desarrollo y tamaño; etiquetas por importancia ----------
 function cityDev(c){const C=G&&G.C[c];if(!C)return .4;const pc=C.gdp/Math.max(.05,C.pop)*1000;return pc>=28000?1:pc>=9000?.6:.2}
-function drawCities(){const rows=PROV.map((p,i)=>{if(!p.cn)return null;const cap=CAP[p.c]===i,w=p.w||300,sz=cl(Math.log10(w+1)/3.9,.35,1.15)*(cap?1.15:1),dev=cityDev(p.c);return{p,i,cap,sz,dev,w}}).filter(Boolean);
+function drawCities(){if(OPT.city3d===true)return drawCitiesSprites();const rows=PROV.map((p,i)=>{if(!p.cn)return null;const cap=CAP[p.c]===i,w=p.w||300,sz=cl(Math.log10(w+1)/3.9,.35,1.15)*(cap?1.15:1);return{p,i,cap,sz}}).filter(Boolean);
+  // ciudades ligeras: punto proporcional a la población + nombre (modo rápido por defecto)
+  $('#gCity').innerHTML=rows.map(r=>`<g class="cty pt ${r.cap?'cap':''} ${r.cap||r.sz>=.9?'big':'sm'}" data-i="${r.i}"><circle cx="${r.p.cx}" cy="${r.p.cy}" style="--sz:${r.sz.toFixed(2)}"/><text x="${r.p.cx}" y="${r.p.cy}" dx=".6em" dy=".35em">${esc(r.p.cn)}</text></g>`).join('')}
+function drawCitiesSprites(){const rows=PROV.map((p,i)=>{if(!p.cn)return null;const cap=CAP[p.c]===i,w=p.w||300,sz=cl(Math.log10(w+1)/3.9,.35,1.15)*(cap?1.15:1),dev=cityDev(p.c);return{p,i,cap,sz,dev,w}}).filter(Boolean);
   // ciudades: renders 3D (sprites isométricos). Tamaño fijo en pantalla (como los iconos de gobierno): se dibujan en px y se escalan con --ik
   const SPR={hi:'map/city/hi0.webp',mid:'map/city/mid0.webp',lo:'map/city/lo0.webp'};
   const img=(cls,x,y,W,flip)=>`<image class="b" href="${SPR[cls]}" x="${(-W/2).toFixed(1)}" y="${(-W*.8).toFixed(1)}" width="${W.toFixed(1)}" height="${W.toFixed(1)}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})${flip?' scale(-1,1)':''}"/>`;
@@ -8527,6 +8536,7 @@ function setPanel(){let h=head('Partida y ajustes','Guarda, carga y ajusta el ju
   <label class="optrow"><span>Agua animada y nubes en el mapa <small class="note">(desactívalo si el juego va lento)</small></span><input type="checkbox" data-opt="mapfx" ${OPT.mapfx!==false?'checked':''}></label>
   <label class="optrow"><span>Barcos y aviones en el mapa <small class="note">(desactívalo en equipos lentos)</small></span><input type="checkbox" data-opt="live" ${OPT.live!==false?'checked':''}></label>
   <label class="optrow"><span>Mapa 3D experimental <small class="note">(desactivado por defecto: relieve, agua y cámara inclinada por WebGL; exige una gráfica potente)</small></span><input type="checkbox" data-opt="m3b" ${OPT.m3b===true?'checked':''}></label>
+  <label class="optrow"><span>Ciudades con edificios 3D <small class="note">(iconos isométricos en cada ciudad; desactivado = puntos, más rápido)</small></span><input type="checkbox" data-opt="city3d" ${OPT.city3d===true?'checked':''}></label>
   <label class="optrow"><span>Vías y carreteras dibujadas <small class="note">(líneas de ferrocarril y carretera sobre el mapa)</small></span><input type="checkbox" data-opt="redes" ${OPT.redes===true?'checked':''}></label>
   <label class="optrow"><span>Texturas 8K <small class="note">(terreno a máxima resolución; necesita gráfica potente, se aplica al recargar)</small></span><input type="checkbox" data-opt="tex8k" ${OPT.tex8k===true?'checked':''}></label>
   <label class="optrow"><span>Terreno pintado <small class="note">(bosques, desiertos, montañas y nieve bajo los colores de los países)</small></span><input type="checkbox" data-opt="terrain" ${OPT.terrain!==false?'checked':''}></label>
@@ -8534,7 +8544,7 @@ function setPanel(){let h=head('Partida y ajustes','Guarda, carga y ajusta el ju
   <div class="sec"><h3>Atajos de teclado</h3><div class="kbd"><span><kbd>Espacio</kbd> Siguiente trimestre</span><span><kbd>M</kbd> Mesa de mando</span><span><kbd>G</kbd> Gobierno</span><span><kbd>D</kbd> Diplomacia</span><span><kbd>R</kbd> Redes</span><span><kbd>T</kbd> Tecnología</span><span><kbd>C</kbd> Crónica</span><span><kbd>Esc</kbd> Cerrar</span></div></div>
   <div class="sec"><button class="btn" data-snew="1" style="width:100%">Volver a la pantalla de inicio</button></div>`;return h+'</div>'}
 function setClick(b){const d=b.dataset;if(d.ssave){slotSave(d.ssave);renderPanel();return true}if(d.sload){slotLoad(d.sload);return true}if(d.sdel){try{localStorage.removeItem(d.sdel)}catch(e){}renderPanel();return true}if(d.snew){save();startScreen();return true}if(d.sum){summit(d.sum);return true}return false}
-function setChange(t){const k=t.dataset.opt;if(!k)return;if(k==='snd'){if(t.checked!==SND.on)sndToggle();return}if(k==='vol'){optSet('vol',t.value/100);if(SND.master&&SND.on)SND.master.gain.value=.23*OPT.vol;return}optSet(k,t.checked);if(k==='mapfx'||k==='terrain')mapFxApply();if(k==='m3b'){if(t.checked)M3.perfOff=false;m3Auto()}if(k==='redes')redesApply()}
+function setChange(t){const k=t.dataset.opt;if(!k)return;if(k==='snd'){if(t.checked!==SND.on)sndToggle();return}if(k==='vol'){optSet('vol',t.value/100);if(SND.master&&SND.on)SND.master.gain.value=.23*OPT.vol;return}optSet(k,t.checked);if(k==='mapfx'||k==='terrain')mapFxApply();if(k==='m3b'){if(t.checked)M3.perfOff=false;m3Auto()}if(k==='redes')redesApply();if(k==='city3d'){try{drawCities();setVBnow()}catch(e){}}}
 function hotkeys(e){if(!G||G.over||$('#modal').classList.contains('on')||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toLowerCase();
   if(k===' '){e.preventDefault();if(!$('#bNext').disabled)$('#bNext').click();return}const P={m:'ord',g:'gov',d:'dip',r:'soc',t:'tech',c:'log',e:'eco'}[k];if(P){panel=panel===P?null:P;renderAll()}}
 
