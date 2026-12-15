@@ -836,9 +836,9 @@ details.qsec>summary{list-style:none;cursor:pointer;display:flex;align-items:cen
  <pattern id="paperPat" patternUnits="userSpaceOnUse" width="90" height="90"><image id="paperImg" width="90" height="90"/></pattern><g id="pats"></g>
 </defs>
 <path class="sph ocean" id="sph"/><path class="grat" id="grat"/>
-<image id="shelfImg" x="0" y="0" width="1000" height="520" preserveAspectRatio="none" style="pointer-events:none"/><path id="bGlow"/><image id="terrainImg" href="map/terrain.webp" x="0" y="0" width="1000" height="520" preserveAspectRatio="none" style="pointer-events:none"/>
+<image id="shelfImg" x="0" y="0" width="1000" height="520" preserveAspectRatio="none" style="pointer-events:none"/><path id="bGlow"/><image id="terrainImg" href="map/terrain4k.webp" x="0" y="0" width="1000" height="520" preserveAspectRatio="none" style="pointer-events:none"/>
 <g id="gC"></g>
-<path id="paper" fill="url(#paperPat)" style="pointer-events:none"/><path id="terr" fill="url(#noisePat)" opacity=".55" style="pointer-events:none"/><image id="reliefImg" href="map/relief.webp" x="0" y="0" width="1000" height="520" preserveAspectRatio="none" style="pointer-events:none"/>
+<path id="paper" fill="url(#paperPat)" style="pointer-events:none"/><path id="terr" fill="url(#noisePat)" opacity=".55" style="pointer-events:none"/><image id="reliefImg" href="map/relief4k.webp" x="0" y="0" width="1000" height="520" preserveAspectRatio="none" style="pointer-events:none"/>
 <g id="gNat"><path id="forest"/><path id="sand"/></g><path id="lakes"/><g id="gRiv"></g><g id="gMnt"><path id="mDark"/><path id="mLight"/><path id="mSnow"/></g>
 <path id="bProv"/><path id="bCoast"/><path id="bOwn"/><path id="bFrontGlow"/><path id="bFront"/><path id="roads"/><path id="railBase"/><path id="railTies"/><g id="gPN"></g><g id="gCity"></g><path id="bSelP"/><path id="bSel"/><g id="gBld"></g><g id="gGov"></g>
 <g id="gL"></g></svg><div id="clouds" aria-hidden="true"><i></i></div><canvas id="fx"></canvas></div>
@@ -5458,7 +5458,7 @@ function m3Tint(){if(!M3.ready||!G)return;M3.tintDirty=false;const x=M3.tctx,W=M
   M3.tT.needsUpdate=true;M3.dirty=true}
 function m3Toggle(on){const wrap=$('#mapwrap');if(on){m3Init();if(!M3.ready){M3.on=false;wrap.classList.remove('m3');return}M3.on=true;wrap.classList.add('m3');M3.tintDirty=true;m3Sync();if(!M3.raf)M3.loop()}
   else{M3.on=false;wrap.classList.remove('m3');wrap.classList.remove('m3near');wrap.style.setProperty('--tilt','0deg');if(M3.r){M3.r.setSize(2,2,false)}}}
-function m3Auto(){m3Toggle(OPT.m3!==false&&!M3.perfOff)}
+function m3Auto(){m3Toggle(OPT.m3b===true&&!M3.perfOff)}
 
 // ---------- Fase 2: alturas en JS, bosques instanciados y vehículos 3D ----------
 function m3HeightInit(){if(M3.hData||M3.hLoading)return;M3.hLoading=1;const im=new Image();im.onload=()=>{try{const W=im.width,H=im.height,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0);const d=x.getImageData(0,0,W,H).data,out=new Float32Array(W*H);for(let i=0,j=0;i<out.length;i++,j+=4)out[i]=((d[j]*256+d[j+1])-2000)/65535*M3.HS;M3.hData=out;M3.hW=W;M3.hH=H;M3.dirty=true}catch(e){console.warn('m3 h',e)}};im.src='map/height.png'}
@@ -5512,6 +5512,8 @@ function m3CityGeos(){if(M3.cityG)return M3.cityG;const box=new THREE.BoxGeometr
   const dome=m3Merge([{g:new THREE.BoxGeometry(1,.5,1).translate(0,.25,0),c:[.90,.86,.76]},{g:new THREE.SphereGeometry(.42,10,8,0,Math.PI*2,0,Math.PI/2).translate(0,.5,0),c:[.42,.62,.60]},{g:new THREE.CylinderGeometry(.06,.06,.3,6).translate(0,.95,0),c:[.95,.85,.5]}]);
   const fab=m3Merge([{g:new THREE.BoxGeometry(1.2,.6,.8).translate(0,.3,0),c:[.62,.58,.56]},{g:new THREE.CylinderGeometry(.08,.1,1.1,6).translate(.4,.55,.2),c:[.5,.46,.44]}]);
   M3.cityG={box:m3Merge([{g:box,c:[.80,.78,.74]}]),house,tower,dome,fab};return M3.cityG}
+function m3FootGeo(){if(M3.footG)return M3.footG;const g=new THREE.CircleGeometry(1,24);g.rotateX(-Math.PI/2);const n=g.attributes.position.count,col=new Float32Array(n*3);const p=g.attributes.position;for(let i=0;i<n;i++){const d=Math.hypot(p.getX(i),p.getZ(i));const a=d<.01?1:.0;col[i*3]=col[i*3+1]=col[i*3+2]=a}g.setAttribute('aFade',new THREE.BufferAttribute(col,3));M3.footG=g;return g}
+function m3FootMat(){if(M3.footM)return M3.footM;M3.footM=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{},vertexShader:'attribute vec3 aFade;varying float vA;void main(){vA=aFade.r;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.0);}',fragmentShader:'varying float vA;void main(){float a=smoothstep(0.0,1.0,vA);gl_FragColor=vec4(vec3(0.36,0.35,0.33),a*0.78);#include <colorspace_fragment>}'});return M3.footM}
 function m3CityRows(){if(M3.cityRows)return M3.cityRows;M3.cityRows=PROV.map((p,i)=>{if(!p.cn||!CITY[i])return null;const cap=CAP[p.c]===i,w=p.w||300;return{i,cap,w,x:CITY[i][0],y:CITY[i][1]}}).filter(Boolean);return M3.cityRows}
 function m3CityKey(){return (G?G.turn:0)+'|'+(G&&G.blds?G.blds.length:0)+'|'+(M3.modelsN||0)}
 function m3CitiesUpdate(){if(!M3.hData||!G)return;const z=1000/VB.w,show=z>=2.3;$('#mapwrap').classList.toggle('m3near',show);if(!show){if(M3.cityMeshes)M3.cityMeshes.forEach(ms=>ms.forEach(m=>m.visible=false));return}
@@ -5523,21 +5525,26 @@ function m3CitiesUpdate(){if(!M3.hData||!G)return;const z=1000/VB.w,show=z>=2.3;
   M3.cityMeshes.forEach((ms,k)=>{const v=want.has(k);ms.forEach(m=>m.visible=v)});
   const Gs=m3CityGeos();const mat=M3.cityMat||(M3.cityMat=new THREE.MeshLambertMaterial({vertexColors:true}));
   want.forEach(k=>{if(M3.cityMeshes.has(k))return;const rows=M3.cityCells.get(k);if(!rows){M3.cityMeshes.set(k,[]);return}
-    const inst={box:[],house:[],tower:[],dome:[],fab:[]};const col=new THREE.Color();
+    const inst={box:[],house:[],tower:[],dome:[],fab:[]};const col=new THREE.Color();const foot=[];
     rows.forEach(r=>{const p=PROV[r.i],dev=cityDev(p.c),w=r.w,big=Math.log10(w+1),n=Math.round(cl((big-2.2)*7,3,22)*(r.cap?1.3:1)),R=cl(.5+big*.22,.6,2.1)*(r.cap?1.2:1);
       const seed=r.i*7919;const rnd=q=>hr(seed+q);const h0=m3H(r.x,r.y);
       const nb=(G.blds||[]).filter(b=>b.p===r.i&&b.turns<=0).length;
-      for(let q=0;q<n;q++){const a=rnd(q)*6.283,d=Math.sqrt(rnd(q+100))*R,x=r.x+Math.cos(a)*d,y=r.y+Math.sin(a)*d*.75;const c=1-d/R;
+      const rot=rnd(1)*Math.PI,cs=Math.cos(rot),sn=Math.sin(rot),pitch=Math.max(.28,R*2/Math.ceil(Math.sqrt(n*1.6))),side=Math.ceil(R*2/pitch);const slots=[];
+      for(let gy=0;gy<side;gy++)for(let gx=0;gx<side;gx++){const lx=(gx-(side-1)/2)*pitch,ly=(gy-(side-1)/2)*pitch*.8;const dd=Math.hypot(lx,ly/.8);if(dd>R*(.85+rnd(gx*31+gy)*.3))continue;slots.push([lx+(rnd(gx+gy*7)-.5)*pitch*.25,ly+(rnd(gx*3+gy*11)-.5)*pitch*.2,dd])}
+      slots.sort((a,b)=>a[2]-b[2]);
+      for(let q=0;q<Math.min(n,slots.length);q++){const [lx,ly,dd]=slots[q];const x=r.x+lx*cs-ly*sn,y=r.y+lx*sn+ly*cs;const d=dd,c=1-d/R;
         let kind,sx,sy,sz;const u=rnd(q+200);
         if(dev>.72&&c>.4&&u<.5){kind='tower';sx=.16+rnd(q+300)*.1;sz=sx;sy=.35+c*(.6+rnd(q+400)*.8)*(dev)}
         else if(dev>.4&&u<.55){kind='box';sx=.18+rnd(q+300)*.12;sz=.16+rnd(q+500)*.1;sy=.14+c*.4*rnd(q+400)+.06}
         else{kind='house';sx=.16+rnd(q+300)*.08;sz=.14+rnd(q+500)*.08;sy=.1+rnd(q+400)*.08}
-        const ry=rnd(q+600)*Math.PI;
+        const ry=-rot+(rnd(q+600)<.5?0:Math.PI/2);
         col.setHSL(0.08+rnd(q+700)*0.06,kind==='tower'?0.08:0.25,kind==='tower'?0.62+rnd(q+800)*.2:0.55+rnd(q+800)*.25);
         inst[kind].push([x,m3H(x,y)-.01,y,sx,sy,sz,ry,col.getHex()])}
+      foot.push([r.x,h0+.05,r.y,R*1.15,1,R*1.15*.85,rot]);
       if(r.cap){col.setHex(0xf2ead6);inst.dome.push([r.x,h0,r.y,.6*(1+big*.1),.6,.6*(1+big*.1),0,col.getHex()])}
       for(let q=0;q<Math.min(6,nb);q++){const a=rnd(q+900)*6.283,d=R*(1.05+rnd(q+950)*.5),x=r.x+Math.cos(a)*d,y=r.y+Math.sin(a)*d*.75;col.setHSL(0.07,0.1,0.5);inst.fab.push([x,m3H(x,y)-.01,y,.28,.28,.28,rnd(q+990)*3,col.getHex()])}});
     const ms=[];const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),V=new THREE.Vector3(),S=new THREE.Vector3(),E=new THREE.Euler();
+    if(foot.length){const fm=new THREE.InstancedMesh(m3FootGeo(),m3FootMat(),foot.length);foot.forEach((b,q)=>{E.set(0,b[6],0);Q.setFromEuler(E);V.set(b[0],b[1],b[2]);S.set(b[3],1,b[5]);M.compose(V,Q,S);fm.setMatrixAt(q,M)});fm.instanceMatrix.needsUpdate=true;fm.frustumCulled=false;fm.renderOrder=1;M3.sc.add(fm);ms.push(fm)}
     const hasModels=M3.models&&(M3.modelsN||0)>=M3_MODELS.length;
     for(const kind in inst){const l=inst[kind];if(!l.length)continue;
       if(hasModels&&M3_KIND2MODEL[kind]){// repartir entre las variantes del modelo
@@ -8521,7 +8528,7 @@ function setPanel(){let h=head('Partida y ajustes','Guarda, carga y ajusta el ju
   <label class="optrow"><span>Consejo de Ministros cada trimestre</span><input type="checkbox" data-opt="council" ${OPT.council!==false?'checked':''}></label>
   <label class="optrow"><span>Agua animada y nubes en el mapa <small class="note">(desactívalo si el juego va lento)</small></span><input type="checkbox" data-opt="mapfx" ${OPT.mapfx!==false?'checked':''}></label>
   <label class="optrow"><span>Barcos y aviones en el mapa <small class="note">(desactívalo en equipos lentos)</small></span><input type="checkbox" data-opt="live" ${OPT.live!==false?'checked':''}></label>
-  <label class="optrow"><span>Mapa 3D <small class="note">(relieve, agua y cámara inclinada por WebGL; desactívalo si tu gráfica va justa)</small></span><input type="checkbox" data-opt="m3" ${OPT.m3!==false?'checked':''}></label>
+  <label class="optrow"><span>Mapa 3D experimental <small class="note">(desactivado por defecto: relieve, agua y cámara inclinada por WebGL; exige una gráfica potente)</small></span><input type="checkbox" data-opt="m3b" ${OPT.m3b===true?'checked':''}></label>
   <label class="optrow"><span>Vías y carreteras dibujadas <small class="note">(líneas de ferrocarril y carretera sobre el mapa)</small></span><input type="checkbox" data-opt="redes" ${OPT.redes===true?'checked':''}></label>
   <label class="optrow"><span>Texturas 8K <small class="note">(terreno a máxima resolución; necesita gráfica potente, se aplica al recargar)</small></span><input type="checkbox" data-opt="tex8k" ${OPT.tex8k===true?'checked':''}></label>
   <label class="optrow"><span>Terreno pintado <small class="note">(bosques, desiertos, montañas y nieve bajo los colores de los países)</small></span><input type="checkbox" data-opt="terrain" ${OPT.terrain!==false?'checked':''}></label>
@@ -8529,7 +8536,7 @@ function setPanel(){let h=head('Partida y ajustes','Guarda, carga y ajusta el ju
   <div class="sec"><h3>Atajos de teclado</h3><div class="kbd"><span><kbd>Espacio</kbd> Siguiente trimestre</span><span><kbd>M</kbd> Mesa de mando</span><span><kbd>G</kbd> Gobierno</span><span><kbd>D</kbd> Diplomacia</span><span><kbd>R</kbd> Redes</span><span><kbd>T</kbd> Tecnología</span><span><kbd>C</kbd> Crónica</span><span><kbd>Esc</kbd> Cerrar</span></div></div>
   <div class="sec"><button class="btn" data-snew="1" style="width:100%">Volver a la pantalla de inicio</button></div>`;return h+'</div>'}
 function setClick(b){const d=b.dataset;if(d.ssave){slotSave(d.ssave);renderPanel();return true}if(d.sload){slotLoad(d.sload);return true}if(d.sdel){try{localStorage.removeItem(d.sdel)}catch(e){}renderPanel();return true}if(d.snew){save();startScreen();return true}if(d.sum){summit(d.sum);return true}return false}
-function setChange(t){const k=t.dataset.opt;if(!k)return;if(k==='snd'){if(t.checked!==SND.on)sndToggle();return}if(k==='vol'){optSet('vol',t.value/100);if(SND.master&&SND.on)SND.master.gain.value=.23*OPT.vol;return}optSet(k,t.checked);if(k==='mapfx'||k==='terrain')mapFxApply();if(k==='m3'){if(t.checked)M3.perfOff=false;m3Auto()}if(k==='redes')redesApply()}
+function setChange(t){const k=t.dataset.opt;if(!k)return;if(k==='snd'){if(t.checked!==SND.on)sndToggle();return}if(k==='vol'){optSet('vol',t.value/100);if(SND.master&&SND.on)SND.master.gain.value=.23*OPT.vol;return}optSet(k,t.checked);if(k==='mapfx'||k==='terrain')mapFxApply();if(k==='m3b'){if(t.checked)M3.perfOff=false;m3Auto()}if(k==='redes')redesApply()}
 function hotkeys(e){if(!G||G.over||$('#modal').classList.contains('on')||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toLowerCase();
   if(k===' '){e.preventDefault();if(!$('#bNext').disabled)$('#bNext').click();return}const P={m:'ord',g:'gov',d:'dip',r:'soc',t:'tech',c:'log',e:'eco'}[k];if(P){panel=panel===P?null:P;renderAll()}}
 
