@@ -826,10 +826,13 @@ details.qsec>summary{list-style:none;cursor:pointer;display:flex;align-items:cen
 #mapwrap.m3.m3near #gCity .cty text{transform:translate(0,calc(var(--cf,2.3px)*1.6))}
 
 /* ciudades en modo puntos */
-#gCity .cty.pt circle{r:calc(var(--cf,2.3px)*.42*var(--sz,1));fill:#f4e9cf;stroke:rgba(20,16,12,.85);stroke-width:.8;vector-effect:non-scaling-stroke;paint-order:stroke}
-#gCity .cty.pt.cap circle{fill:#ffd36b;r:calc(var(--cf,2.3px)*.6*var(--sz,1))}
+#gCity .cty.pt circle{r:calc(var(--cr,.6px)*var(--sz,1));fill:#f4e9cf;stroke:rgba(20,16,12,.8);stroke-width:.7;vector-effect:non-scaling-stroke}
+#gCity .cty.pt.cap circle{fill:#ffd36b;r:calc(var(--cr,.6px)*1.5*var(--sz,1))}
 #gCity .cty.pt text{transform:none}
-#map[data-z="1"] #gCity .cty.pt.sm{display:none}
+#map[data-z="1"] #gCity .cty.pt,#map[data-z="2"] #gCity .cty.pt:not(.cap){display:none}
+#map[data-z="3"] #gCity .cty.pt:not(.cap){display:inline}
+#map[data-z="3"][data-zz="0"] #gCity .cty.pt:not(.cap) circle{opacity:.7}
+#map[data-z="2"] #gCity .cty.pt.cap text,#map[data-z="3"] #gCity .cty.pt.cap text,#map[data-zz="1"] #gCity .cty.pt text,#map[data-zz="2"] #gCity .cty.pt text{display:inline}
 </style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&display=swap"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Fredoka:wght@600&family=JetBrains+Mono:wght@500&display=swap"></head><body>
 <div id="mapwrap"><div id="waves" aria-hidden="true"><i class="w1"></i><i class="w2"></i><i class="w3"></i></div><svg id="map" viewBox="0 0 1000 520" preserveAspectRatio="xMidYMid meet">
 <defs>
