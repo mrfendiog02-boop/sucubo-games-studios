@@ -7680,7 +7680,7 @@ function socialClick(b){const d=b.dataset;
 
 // ---------- Partidos, vida del mandatario, sueldos, ministerios, perfiles y citas ----------
 const inPower=()=>!G.me||G.me.st==='gov';
-const GOVP=['gov','eco','fin','tech','dip','army','ord','int','spy','onu','cri','mega','obj','adv','dc','invx','brief','mkt'];
+const GOVP=['gov','eco','fin','tech','dip','army','ord','int','spy','onu','cri','mega','obj','adv','dc','invx','brief','mkt','pop'];
 const usd=v=>v>=1e9?num(v/1e9,1)+' mil M$':v>=1e6?num(v/1e6,1)+' M$':Math.round(v/1e3).toLocaleString('es')+' k$';
 let TOASTT=null;function toast(m){let el=document.getElementById('toast');if(!el){el=document.createElement('div');el.id='toast';document.body.appendChild(el)}el.innerHTML=m;el.classList.add('on');clearTimeout(TOASTT);TOASTT=setTimeout(()=>el.classList.remove('on'),5200)}
 function initLife(g){const P=g.C[g.player];g.me=g.me||{name:P.lead.n,party:g.party,st:'gov',cash:Math.round(P.gdp/Math.max(.1,P.pop)*1000*R(4,12)),swiss:0,heat:0,fund:0,rep:55,sal:1,ag:2,memo:0,cons:0,jail:0,ban:0,lead:true};
@@ -9165,7 +9165,7 @@ function renderTop(){const P=G.C[G.player],e=econ();document.body.classList.togg
     $('#chips').innerHTML=ch.map(([b,s])=>`<div class="chip"><b>${b}</b><small>${s}</small></div>`).join('');
     $('#dDate').textContent=dateStr();$('#dTurn').textContent=`Turno ${G.turn+1}`+(G.elecT!=null&&G.laws.reg===0?` · elecciones en ${G.elecT-G.turn} trim.`:'')+` · gobierna ${P.lead.n}`;
     $('#bNext').disabled=G.over;$('#nextTxt').textContent=G.over?'Partida terminada':'Siguiente trimestre';
-    $('#rail').innerHTML=(cheatOn()?RAIL.concat([['cht','Trucos']]):RAIL).filter(([k])=>!(k==='tok'&&!CX.online)).map(([k,n])=>(RAILSEP.has(k)?'<i class="rsep" aria-hidden="true"></i>':'')+`<button data-p="${k}" class="${panel===k?'on':''} ${GOVP.includes(k)?'govp':''}" aria-label="${n}">${ic(k)}<span>${n}</span></button>`).join('');return}
+    $('#rail').innerHTML=(cheatOn()?RAIL.concat([['cht','Trucos']]):RAIL).filter(([k])=>!(k==='tok'&&!CX.online)&&!GOVP.includes(k)&&!(k==='roy'&&!isMonarchy())).map(([k,n])=>(RAILSEP.has(k)?'<i class="rsep" aria-hidden="true"></i>':'')+`<button data-p="${k}" class="${panel===k?'on':''}" aria-label="${n}">${ic(k)}<span>${n}</span></button>`).join('');return}
   $('#pName').textContent=nm(G.player);$('#emb').innerHTML=flagURL(G.player)?`<img class="flag" src="${flagURL(G.player)}" alt="">`:'';
   const sc=P.stab<30?'neg':P.stab>65?'pos':'';
   const ch=[[fmt(P.gdp),'PIB'],[`<span class="${e.g>=0?'pos':'neg'}">${pct(e.g)}</span>`,'Crecimiento'],[`<span class="${sc}">${Math.round(P.stab)}</span>`,'Estabilidad'],[`<span class="${G.appr<30?'neg':G.appr>60?'pos':''}">${Math.round(G.appr)}%</span>`,'Aprobación'],[Math.round(P.debt)+'%','Deuda'],[Math.round(P.mil),'Militar'],[`<span style="color:var(--gold)">${G.pc}</span>`,'Capital político'],['nº '+rank(),'Potencia']];
@@ -9187,7 +9187,7 @@ function hemicycle(sh){const seats=sh.map(s=>Math.round(s*3.5));let tot=seats.re
 function mePortrait(cls){const m=G.me;if(!m)return'';if(PORT.me)return`<div class="por ${cls||''}"><img src="${PORT.me}" alt=""></div>`;const L=m.lead0||{n:m.name};const ph=leadPhoto(G.player,L);return ph?`<div class="por ${cls||''}${ph.real?' real':''}"><img src="${ph.u}" alt="" loading="lazy" onerror="this.style.display='none'"></div>`:''}
 function leaveOffice(){const m=G.me,P=G.C[G.player];if(inPower()&&P.lead.n)m.name=P.lead.n;if(!m.lead0)m.lead0={...P.lead};if(PORT[G.player]){PORT.me=PORT[G.player];delete PORT[G.player];try{localStorage.setItem('cx-portraits',JSON.stringify(PORT))}catch(e){}}panel='par';sub.par='vida';civInit()}
 function leaderCard(c,me){const L=c.lead;return`<div class="leader">${portrait(c)}<div style="flex:1"><b>${esc(L.n)}</b><small>${esc(L.t)} · ${esc(L.p)}</small><small>${esc(L.s)}</small><span style="display:flex;gap:10px"><button class="upl" data-ren="${c.id}">Cambiar nombre</button><button class="upl" data-upl="${c.id}">${PORT[c.id]?'Cambiar retrato':'Subir retrato'}</button>${PORT[c.id]?`<button class="upl" data-rmp="${c.id}">Quitar</button>`:''}</span></div></div>`}
-function renderPanel(){const el=$('#panel');document.body.classList.toggle('pop',!!panel&&panel!=='tech');document.body.classList.toggle('popw',panel==='tech');if(!panel||!G){el.classList.remove('on');return}
+function renderPanel(){if(G&&G.me&&!inPower()&&GOVP.includes(panel)){panel='par';sub.par='vida'}const el=$('#panel');document.body.classList.toggle('pop',!!panel&&panel!=='tech');document.body.classList.toggle('popw',panel==='tech');if(!panel||!G){el.classList.remove('on');return}
   el.classList.add('on');el.classList.toggle('wide',panel==='tech');el.classList.toggle('mid',panel==='led'&&(sub.led||'rank')==='rank');if(panel==='gov'&&!['pol','mod','cab','pod','cong','law','bud'].includes(sub.gov))sub.gov='pol';
   const P=G.C[G.player];let h='';
   if(panel==='gov'){const s=sub.gov;
