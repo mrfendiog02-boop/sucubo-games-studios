@@ -6016,7 +6016,7 @@ function nextTurn(){
     if(c.rel<-55&&!c.psanc&&Math.random()<.1&&c.gdp>300){c.psanc=true;c.trade=false;log(`${nm(c.id)} impone sanciones a ${nm(G.player)}.`)}
     if(c.psanc&&c.rel>-20&&Math.random()<.2){c.psanc=false;log(`${nm(c.id)} levanta sus sanciones.`)}
     aiPolitics(c)});
-  wars();aiWars();G.turn++;hist();G.posts=0;genFeed();genLente();genFugaz();genPFeed();lifeTurn();civTurn();cwTurn();svcTurn();luxTurn();congTurn();megaTurn();dateTurn();cabTurn();arcsTurn();legacyTurn();if(OPT.calls!==false)callsTurn();lrTurn();sfx('turn');FZ=null;REP=null;
+  wars();aiWars();G.turn++;hist();G.posts=0;genFeed();genLente();genFugaz();genPFeed();lifeTurn();civTurn();careerTurn();cwTurn();svcTurn();luxTurn();congTurn();megaTurn();dateTurn();cabTurn();arcsTurn();legacyTurn();if(OPT.calls!==false)callsTurn();lrTurn();sfx('turn');FZ=null;REP=null;
   if(checkEnd())return;
   if(G.elecT!=null&&G.turn>=G.elecT&&G.laws.reg===0)electionWrap(()=>inPower()?runElection():oppElection());
   else if(G.elecT!=null&&G.elecT-G.turn===1&&G.laws.reg===0&&inPower())debate();
@@ -7757,7 +7757,7 @@ function myHouses(){return (G.me.assets||[]).map((a,i)=>({a,i})).filter(x=>x.a.c
 function civVehicle(dest){const A=G.me.assets||[],has=k=>A.some(a=>a.k===k||a.c===k);
   if(has('jet'))return['✈️','tu jet privado',0];if(has('heli')&&dest===G.player)return['🚁','tu helicóptero',0];if(has('yate')&&dest!==G.player)return['🛥','tu yate',0];if(has('coche')&&dest===G.player)return['🚗','tu coche',0];return['🛫','vuelo comercial en primera',2.5e4]}
 function civAct(k,v){const m=G.me,c=civInit(),P=G.C[G.player];if(!c||m.st==='jail')return;
-  if(k==='move'){const h=myHouses()[+v];if(!h)return;const dest=houseCountry(h.a),veh=civVehicle(dest);if(m.cash<veh[2])return;m.cash-=veh[2];if(c.res!==dest){c.res=dest;c.resT=0}c.home=h.a.k;c.trips++;log(`${m.name} se instala en su ${h.a.n.replace(/^\w+/,w=>w.toLowerCase())} (${h.a.where}), viajando en ${veh[1]}.`);toast(`${veh[0]} Vives ahora en ${esc(h.a.where)}`)}
+  if(k==='move'){const h=myHouses()[+v];if(!h)return;const dest=houseCountry(h.a),veh=civVehicle(dest);if(m.cash<veh[2])return;m.cash-=veh[2];if(c.res!==dest){if(c.car&&c.car.c!==dest){log(`${m.name} deja su cargo en ${nm(c.car.c)} al mudarse.`);c.car=null}c.res=dest;c.resT=0}c.home=h.a.k;c.trips++;log(`${m.name} se instala en su ${h.a.n.replace(/^\w+/,w=>w.toLowerCase())} (${h.a.where}), viajando en ${veh[1]}.`);toast(`${veh[0]} Vives ahora en ${esc(h.a.where)}`)}
   if(k==='movehome'){if(c.wanted)return;c.res=G.player;c.resT=0;c.home=null;log(`${m.name} regresa a ${nm(G.player)}.`)}
   if(k==='trip'){if(m.ag<1)return;const dest=v,T=G.C[dest];if(!T)return;const veh=civVehicle(dest);if(m.cash<veh[2])return;m.ag--;m.cash-=veh[2];c.trips++;c.loc=dest;
     const why=pick(['una visita privada','reuniones de negocios','un foro internacional','unas vacaciones en familia','una gala benéfica']);log(`${m.name} viaja a ${nm(dest)} en ${veh[1]} para ${why}.`);T.rel=cl(T.rel+1,-100,100);m.rep=cl(m.rep+.5,0,100);toast(`${veh[0]} Viaje a ${esc(nm(dest))}`);setTimeout(()=>civEvent('trip',dest),50)}
@@ -7769,7 +7769,7 @@ function civAct(k,v){const m=G.me,c=civInit(),P=G.C[G.player];if(!c||m.st==='jai
   save();renderAll()}
 function kidAge(k){return Math.floor((G.turn-k.b)/4)}
 function civTurn(){const m=G.me,c=civInit(),P=G.C[G.player];if(!c)return;c.resT++;c.loc=null;const d=G.dt||{};
-  if(c.preg>0){c.preg--;if(!c.preg){const f=Math.random()<.5,p=d.spouse&&dp(d.spouse),n=pick(KNAMES[f?'f':'m']);c.kids.push({n,f,b:G.turn,ad:c.adopt?1:0});c.adopt=0;m.rep=cl(m.rep+2,0,100);
+  if(c.preg>0){c.preg--;if(!c.preg){const f=Math.random()<.5,p=d.spouse&&dp(d.spouse),n=pick(KNAMES[f?'f':'m']);c.kids.push({n,f,b:G.turn,ad:c.adopt?1:0,c:c.res});c.adopt=0;m.rep=cl(m.rep+2,0,100);
     modal('Familia',c.kids.at(-1).ad?`Bienvenida a ${n}`:`Nace ${n}`,{html:`<p>👶 ${esc(n)}, ${f?'hija':'hijo'} de ${esc(m.name)}${p?' y '+esc(p.n):''}, ${c.kids.at(-1).ad?'llega a casa':'nace'} en ${esc(nm(c.res))}.</p>`},[['Una foto para la familia','',()=>{}],['Publicarlo en redes','+rep',()=>{m.rep=cl(m.rep+2,0,100)}]]);log(`${f?'Nace':'Nace'} ${n}, ${f?'hija':'hijo'} de ${m.name}.`)}}
   if(d.spouse&&!c.preg&&Math.random()<.08&&c.kids.length<4){const p=dp(d.spouse);if(p){enrich(p);modal('Familia',p.n,`${p.n} te mira con una sonrisa: «¿Y si ampliamos la familia?»`,[['«Sí, es el momento»','Esperáis un hijo',()=>{c.preg=3;rel(p,6,6)}],['«Todavía no»','',()=>rel(p,-3,0)]])}}
   c.kids.forEach(k=>{const a=kidAge(k),y=(G.turn-k.b)%4===0;if(!y)return;
@@ -7814,6 +7814,93 @@ function civEvent(kind,dest){const m=G.me,c=civInit(),P=G.C[G.player],d=G.dt||{}
    ()=>['Viaje',`Compras en ${capCity(dest)}`,`${sp?sp.n+' insiste en':'Te apetece'} una tarde de compras en las mejores boutiques.`,[['Tarjeta sin límite','−120 k$ · pareja +',()=>{if(m.cash>=1.2e5){m.cash-=1.2e5;if(sp)rel(sp,5,2)}}],['Mirar escaparates','',()=>{}]]]]};
   const pool=E[kind].map(f=>f()).filter(Boolean);if(!pool.length)return;const e=pick(pool);
   modal(e[0],e[1],e[2],e[3].map(o=>[o[0],o[1],()=>{o[2]();save();renderAll()}]))}
+// ---------- Carrera en el país de residencia: relación con el gobierno anfitrión y cargos ----------
+const CAREERS=[
+ {k:'alc',n:'Alcalde',t:c=>`Alcalde de ${careerCity(c)}`,req:{nat:1,conf:25,pop:40,res:4},sal:9e4,d:'Diriges tu ciudad: obras, policía local y fiestas. Popularidad local y estabilidad del país.'},
+ {k:'banco',n:'Dueño de un banco',t:c=>`Presidente del Banco ${G.me.name.split(' ').slice(-1)[0]} de ${nm(c)}`,req:{cash:2e7,conf:15},buy:2e7,sal:0,d:'Compras una entidad local. Ganas con el crecimiento del país y prestando al Estado; pierdes si entra en crisis.'},
+ {k:'jus',n:'Ministro de Justicia',t:()=>'Ministro de Justicia',req:{nat:1,conf:55,rep:45},sal:1.6e5,d:'Puedes acelerar o archivar causas, incluida la tuya en tu país de origen.'},
+ {k:'ext',n:'Ministro de Exteriores',t:()=>'Ministro de Asuntos Exteriores',req:{nat:1,conf:60,rep:45},sal:1.7e5,d:'Diriges la diplomacia del país: acercas o alejas a tu país de origen y a tu antiguo bloque.'},
+ {k:'fin',n:'Ministro de Finanzas',t:()=>'Ministro de Finanzas',req:{nat:1,conf:60,rep:50},sal:1.7e5,d:'Presupuesto y deuda: puedes impulsar el crecimiento o sanear las cuentas.'},
+ {k:'def',n:'Ministro de Defensa',t:()=>'Ministro de Defensa',req:{nat:1,conf:65,rep:40},sal:1.7e5,d:'Fuerzas armadas: rearme, compras a tu país de origen y gestión de conflictos.'},
+ {k:'obr',n:'Ministro de Obras Públicas',t:()=>'Ministro de Obras Públicas',req:{nat:1,conf:50,rep:40},sal:1.5e5,d:'Infraestructuras: crecimiento, empleo y contratos (con tentaciones).'},
+ {k:'int',n:'Ministro del Interior',t:()=>'Ministro del Interior',req:{nat:1,conf:65,rep:45},sal:1.6e5,d:'Orden público y seguridad: estabilidad, pero también mano dura.'}];
+function careerCity(c){const civ=civInit();const A=G.me.assets||[];return civ.home?(A.find(a=>a.k===civ.home)||{}).where||capCity(c):capCity(c)}
+function hostRel(c){const civ=civInit();civ.hr=civ.hr||{};if(!civ.hr[c])civ.hr[c]={conf:10,pop:10,party:0,assoc:0};return civ.hr[c]}
+function careerReq(x,c){const m=G.me,civ=civInit(),hr=hostRel(c),r=x.req,miss=[];if(r.nat&&!civ.nat.includes(c))miss.push('nacionalidad de '+nm(c));if(r.conf&&hr.conf<r.conf)miss.push(`confianza ≥ ${r.conf}`);if(r.pop&&hr.pop<r.pop)miss.push(`popularidad ≥ ${r.pop}`);if(r.rep&&m.rep<r.rep)miss.push(`reputación ≥ ${r.rep}`);if(r.res&&civ.resT<r.res)miss.push(`${r.res} trim. de residencia`);if(r.cash&&m.cash<r.cash)miss.push(usd(r.cash));if(civ.wanted&&c===G.player)miss.push('en busca y captura');return miss}
+function careerAct(k,v){const m=G.me,civ=civInit(),c=civ.res,T=G.C[c],hr=hostRel(c),P=G.C[G.player];if(!T||m.st==='jail'||c===G.player)return;
+  const ag=()=>{if(m.ag<1)return false;m.ag--;return true};
+  if(k==='meet'){if(!ag())return;hr.conf=cl(hr.conf+R(5,9)+(civ.nat.includes(c)?2:0),0,100);log(`${m.name} se reúne con ${T.lead.n} en ${capCity(c)}.`)}
+  if(k==='party'){if(!ag())return;hr.party=1;hr.conf=cl(hr.conf+10,0,100);hr.pop=cl(hr.pop-3,0,100);log(`${m.name} se afilia a ${T.lead.p}, el partido gobernante de ${nm(c)}.`)}
+  if(k==='assoc'){if(!ag()||m.cash<2e5)return;m.cash-=2e5;hr.assoc=1;hr.pop=cl(hr.pop+8,0,100);log(`${m.name} funda una asociación cívica en ${careerCity(c)}.`)}
+  if(k==='don'){const a=Math.max(1e5,m.cash*.1);if(m.cash<a)return;m.cash-=a;hr.pop=cl(hr.pop+6,0,100);hr.conf=cl(hr.conf+2,0,100);log(`${m.name} dona ${usd(a)} a hospitales y escuelas de ${careerCity(c)}.`)}
+  if(k==='tv'){if(!ag())return;const ok=Math.random()<.5+m.rep/200;hr.pop=cl(hr.pop+(ok?7:-4),0,100);log(ok?`Entrevista de ${m.name} en la TV de ${nm(c)}: conquista al público.`:`La entrevista de ${m.name} en ${nm(c)} sale mal: le ven como un extranjero arrogante.`)}
+  if(k==='take'){const x=CAREERS.find(x=>x.k===v);if(!x||civ.car||careerReq(x,c).length)return;if(x.buy){m.cash-=x.buy;(m.assets=m.assets||[]).push({c:'lujo',k:'banco',n:x.t(c),buy:x.buy,v:x.buy,s:Math.floor(Math.random()*1e9),where:capCity(c)})}civ.car={k:x.k,c,t:0};hr.conf=cl(hr.conf+5,0,100);
+    log(`${m.name}: ${x.t(c)} (${nm(c)}).`);modal('Carrera en '+nm(c),x.t(c),{html:`<p>${fl(c)} ${x.k==='banco'?'Firmas la compra ante notario.':`${esc(T.lead.n)} te toma juramento como ${esc(x.t(c).toLowerCase())}.`} ${esc(x.d)}</p>`},[['Empezar','',()=>{}]])}
+  if(k==='quit'){if(!civ.car)return;const x=CAREERS.find(x=>x.k===civ.car.k);log(`${m.name} deja el cargo de ${x.t(c).toLowerCase()} en ${nm(c)}.`);civ.car=null}
+  if(k==='lever'){if(!civ.car||!ag())return;careerLever(v)}
+  save();renderAll()}
+function careerLever(v){const m=G.me,civ=civInit(),c=civ.res,T=G.C[c],hr=hostRel(c),P=G.C[G.player],k=civ.car.k;const L={
+  alc_obras:()=>{if(m.cash<3e5)return;m.cash-=3e5;hr.pop=cl(hr.pop+8,0,100);T.stab=cl(T.stab+1,0,100);log(`Plan de obras en ${careerCity(c)}.`)},
+  alc_fiesta:()=>{hr.pop=cl(hr.pop+4,0,100);T.rel=cl(T.rel+1,-100,100);log(`Fiestas populares en ${careerCity(c)} con invitados de ${nm(G.player)}.`)},
+  alc_policia:()=>{hr.pop=cl(hr.pop-2,0,100);T.stab=cl(T.stab+2,0,100);hr.conf=cl(hr.conf+3,0,100);log(`Mano dura contra el crimen en ${careerCity(c)}.`)},
+  banco_prestar:()=>{const a=Math.min(m.cash*.3,T.gdp*1e9*.001);if(a<1e5)return;m.cash-=a;civ.loan=(civ.loan||0)+a*1.12;hr.conf=cl(hr.conf+8,0,100);T.debt=Math.max(0,T.debt-a/(T.gdp*1e9)*100);log(`Tu banco presta ${usd(a)} al Estado de ${nm(c)} (devuelve 112% en 4 trim.).`);civ.loanT=4},
+  banco_cred:()=>{T.lg=(T.lg??2)+.4;hr.pop=cl(hr.pop+4,0,100);m.cash-=5e5;log(`Tu banco abre crédito barato a pymes de ${nm(c)}.`)},
+  jus_amn:()=>{if(!civ.wanted)return;if(Math.random()<.5){civ.wanted=0;m.ban=0;log(`Acuerdo judicial: ${nm(G.player)} retira la orden de busca y captura contra ${m.name}.`)}else{log(`${nm(G.player)} rechaza negociar tu causa.`)}hr.conf=cl(hr.conf-5,0,100)},
+  jus_ref:()=>{T.stab=cl(T.stab+2,0,100);hr.pop=cl(hr.pop+3,0,100);log(`Reforma judicial en ${nm(c)}: tribunales más rápidos.`)},
+  jus_arch:()=>{m.heat=Math.max(0,m.heat-15);hr.conf=cl(hr.conf-3,0,100);m.rep=cl(m.rep-3,0,100);log(`Se archivan investigaciones incómodas en ${nm(c)}.`)},
+  ext_origen:()=>{T.rel=cl(T.rel+12,-100,100);P.rel=0;hr.conf=cl(hr.conf+2,0,100);log(`${nm(c)} y ${nm(G.player)} acercan posiciones gracias a ${m.name}.`)},
+  ext_bloque:()=>{if(T.bloc!==G.pb){T.bloc=G.pb;log(`${nm(c)} se alinea con ${blocName(G.pb)}.`);alive().forEach(x=>{if(x.bloc===G.pb)x.rel+=2})}else log(`${nm(c)} ya está en tu antiguo bloque.`)},
+  ext_cumbre:()=>{alive().forEach(x=>{if(x.id!==c)x.rel+=1});hr.conf=cl(hr.conf+4,0,100);log(`Cumbre internacional organizada por ${m.name} en ${capCity(c)}.`)},
+  fin_crec:()=>{T.lg=(T.lg??2)+.6;T.debt+=2;hr.pop=cl(hr.pop+3,0,100);log(`Plan de estímulo en ${nm(c)}.`)},
+  fin_sanear:()=>{T.debt=Math.max(0,T.debt-4);T.lg=(T.lg??2)-.3;hr.pop=cl(hr.pop-4,0,100);hr.conf=cl(hr.conf+4,0,100);log(`Ajuste fiscal en ${nm(c)}.`)},
+  fin_inv:()=>{(G.fcos||[]).filter(f=>f.c===c).forEach(f=>f.v=(f.v||1)*1.1);hr.conf=cl(hr.conf-2,0,100);log(`Incentivos fiscales a las empresas de ${m.name} en ${nm(c)}.`)},
+  def_rearme:()=>{T.mil=cl(T.mil+3,1,100);T.debt+=1.5;hr.conf=cl(hr.conf+3,0,100);log(`Rearme de ${nm(c)}.`)},
+  def_compra:()=>{T.mil=cl(T.mil+2,1,100);P.gdp*=1.001;T.rel=cl(T.rel+6,-100,100);log(`${nm(c)} compra armamento a ${nm(G.player)} por mediación de ${m.name}.`)},
+  def_paz:()=>{const w=cwOf(c);if(w){w.i=cl(w.i-R(6,12),0,100);log(`Ofensiva ordenada por ${m.name} contra ${w.n}.`)}else{T.stab=cl(T.stab+1,0,100);log(`Maniobras militares en ${nm(c)}.`)}},
+  obr_plan:()=>{T.lg=(T.lg??2)+.5;T.debt+=1;hr.pop=cl(hr.pop+5,0,100);log(`Gran plan de infraestructuras en ${nm(c)}.`)},
+  obr_contrato:()=>{m.cash+=2e6;m.heat+=12;hr.conf=cl(hr.conf-2,0,100);log(`Contratos de obra adjudicados a empresas amigas en ${nm(c)}.`)},
+  obr_puerto:()=>{T.rel=cl(T.rel+4,-100,100);P.gdp*=1.0008;T.lg=(T.lg??2)+.2;log(`Nuevo puerto y corredor comercial entre ${nm(c)} y ${nm(G.player)}.`)},
+  int_orden:()=>{T.stab=cl(T.stab+4,0,100);hr.pop=cl(hr.pop-3,0,100);hr.conf=cl(hr.conf+3,0,100);log(`Operación de orden público en ${nm(c)}.`)},
+  int_seg:()=>{T.stab=cl(T.stab+2,0,100);if(cwOf(c)){cwOf(c).i=cl(cwOf(c).i-4,0,100)}log(`Refuerzo policial en ${nm(c)}.`)},
+  int_prensa:()=>{hr.conf=cl(hr.conf+6,0,100);hr.pop=cl(hr.pop-6,0,100);m.rep=cl(m.rep-2,0,100);log(`${m.name} presiona a la prensa crítica de ${nm(c)}.`)}};
+  if(L[v]&&v.startsWith(k+'_'))L[v]()}
+const LEVERS={alc:[['alc_obras','Plan de obras','−300 k$ · popularidad +8'],['alc_fiesta','Fiestas y cultura','popularidad +4'],['alc_policia','Mano dura con el crimen','estabilidad +2 · confianza +3']],
+ banco:[['banco_prestar','Prestar al Estado','30% de tu caja · 112% en 4 trim. · confianza +8'],['banco_cred','Crédito a pymes','−500 k$ · crecimiento del país']],
+ jus:[['jus_ref','Reforma judicial','estabilidad +2 · popularidad +3'],['jus_arch','Archivar causas incómodas','riesgo de escándalo −15 · reputación −3'],['jus_amn','Negociar tu causa en tu país','50%: retira la orden de busca y captura']],
+ ext:[['ext_origen','Acercar a tu país de origen','relación +12'],['ext_bloque','Alinear con tu antiguo bloque','cambia de bloque'],['ext_cumbre','Organizar una cumbre','relaciones +1 con todos']],
+ fin:[['fin_crec','Plan de estímulo','crecimiento +0,6 · deuda +2'],['fin_sanear','Ajuste fiscal','deuda −4 · popularidad −4'],['fin_inv','Incentivos a tus empresas','tus plantas +10%']],
+ def:[['def_rearme','Rearme','militar +3'],['def_compra','Comprar armas a tu país','relación +6 · ingresos para tu país'],['def_paz','Ofensiva / maniobras','intensidad −6 a −12 si hay guerra civil']],
+ obr:[['obr_plan','Gran plan de infraestructuras','crecimiento +0,5 · popularidad +5'],['obr_puerto','Corredor con tu país','relación +4'],['obr_contrato','Adjudicar a empresas amigas','+2 M$ · riesgo de escándalo']],
+ int:[['int_orden','Operación de orden público','estabilidad +4 · popularidad −3'],['int_seg','Refuerzo policial','estabilidad +2'],['int_prensa','Presionar a la prensa','confianza +6 · popularidad −6']]};
+function careerTurn(){const m=G.me,civ=civInit();if(!civ||m.st==='jail')return;const c=civ.res;if(c===G.player){if(civ.car&&civ.car.c!==G.player){log(`${m.name} pierde su cargo en ${nm(civ.car.c)} al abandonar el país.`);civ.car=null}return}
+  const T=G.C[c];if(!T)return;const hr=hostRel(c);
+  // deriva de la relación: la confianza se enfría, la popularidad sube con asociación, hijos y empresas
+  hr.conf=cl(hr.conf-1+(hr.party?1:0)+(civ.nat.includes(c)?.5:0),0,100);hr.pop=cl(hr.pop+(hr.assoc?1:0)+(G.fcos||[]).filter(f=>f.c===c&&f.plant).length*.5+civ.kids.filter(k=>k.c===c).length*.3-.3,0,100);
+  if(civ.loanT){civ.loanT--;if(!civ.loanT&&civ.loan){m.cash+=civ.loan;log(`${nm(c)} devuelve ${usd(civ.loan)} a tu banco.`);civ.loan=0}}
+  if(civ.car){const x=CAREERS.find(x=>x.k===civ.car.k);civ.car.t++;m.cash+=x.sal/4;if(x.k==='banco')m.cash+=Math.max(-2e6,T.gdp*1e6*((T.lg??2)/100)*.02);
+    if(x.k==='alc')T.stab=cl(T.stab+.2,0,100);
+    // riesgos: pérdida de confianza, cambio de gobierno, escándalo
+    if(x.k!=='banco'&&x.k!=='alc'&&hr.conf<25){log(`${T.lead.n} cesa a ${m.name} como ${x.t(c).toLowerCase()}.`);civ.car=null;modal('Carrera en '+nm(c),'Cesado',`Has perdido la confianza del gobierno de ${nm(c)}.`,[['Aceptar','',()=>{}]])}
+    else if(x.k!=='banco'&&civ.car.lead&&civ.car.lead!==T.lead.n&&Math.random()<.6){log(`Nuevo gobierno en ${nm(c)}: ${m.name} pierde su cargo.`);civ.car=null;hr.conf=30}
+    else if(m.heat>40&&Math.random()<.2){m.heat*=.5;m.rep=cl(m.rep-8,0,100);log(`Escándalo en ${nm(c)}: ${m.name} dimite como ${x.t(c).toLowerCase()}.`);civ.car=null}
+    if(civ.car)civ.car.lead=T.lead.n;
+    if(civ.car&&Math.random()<.25)careerEvent(x,c)}}
+function careerEvent(x,c){const m=G.me,T=G.C[c],hr=hostRel(c),civ=civInit();const E=[
+  ['Un empresario local te ofrece un sobre','Un constructor quiere «agilizar» un permiso: 1,5 M$.',[['Aceptar','+1,5 M$ · riesgo',()=>{m.cash+=1.5e6;m.heat+=15}],['Denunciarlo','popularidad +6',()=>{hr.pop=cl(hr.pop+6,0,100)}]]],
+  ['La prensa pregunta por tu pasado',`Un periódico de ${nm(c)} publica un reportaje sobre tus años en ${nm(G.player)}.`,[['Dar una entrevista sincera','reputación +3',()=>{m.rep=cl(m.rep+3,0,100)}],['No responder','popularidad −3',()=>{hr.pop=cl(hr.pop-3,0,100)}]]],
+  [`${T.lead.n} te pide lealtad`,`El líder quiere que defiendas en público una medida impopular.`,[['Defenderla','confianza +8 · popularidad −5',()=>{hr.conf=cl(hr.conf+8,0,100);hr.pop=cl(hr.pop-5,0,100)}],['Guardar silencio','confianza −6',()=>{hr.conf=cl(hr.conf-6,0,100)}]]],
+  ['Delegación de tu país de origen',`Una delegación de ${nm(G.player)} visita ${capCity(c)} y pide verte.`,[['Recibirla con honores','relación entre países +5',()=>{T.rel=cl(T.rel+5,-100,100)}],['Evitarla','',()=>{}]]],
+  ['Oferta de ascenso',`${T.lead.n} baraja darte más responsabilidades si demuestras resultados este año.`,[['Prometer resultados','confianza +4',()=>{hr.conf=cl(hr.conf+4,0,100)}],['Pedir tiempo','',()=>{}]]]];
+  const e=pick(E);modal('Carrera en '+nm(c),e[0],e[1],e[2].map(o=>[o[0],o[1],()=>{o[2]();save();renderAll()}]))}
+function careerSection(){const m=G.me,civ=civInit(),c=civ.res;if(c===G.player||inPower())return'';const T=G.C[c];if(!T)return'';const hr=hostRel(c);
+  const cur=civ.car&&CAREERS.find(x=>x.k===civ.car.k);
+  let h=`<div class="sec"><h3>Vida política en ${esc(nm(c))} <small>gobierna ${esc(T.lead.n)} · ${esc(T.lead.p)}</small></h3>
+   <div class="card"><div class="row"><span>Confianza del gobierno</span><b>${Math.round(hr.conf)}</b></div>${bar(hr.conf,'#6fb3e0')}<div class="row" style="margin-top:6px"><span>Popularidad local</span><b>${Math.round(hr.pop)}</b></div>${bar(hr.pop,'#d9b26a')}
+   <div class="chips" style="margin-top:6px">${civ.nat.includes(c)?'<span class="chip">Ciudadano</span>':'<span class="chip">Residente</span>'}${hr.party?`<span class="chip">Afiliado a ${esc(T.lead.p)}</span>`:''}${hr.assoc?'<span class="chip">Asociación cívica</span>':''}<span class="chip">${civ.resT} trim. aquí</span></div></div>
+   <div class="acts"><button class="act" data-car="meet" ${m.ag<1?'disabled':''}><b>Reunirte con ${esc(T.lead.n)}<em>agenda</em></b><small>Confianza +5 a +9</small></button>${hr.party?'':`<button class="act" data-car="party" ${m.ag<1?'disabled':''}><b>Afiliarte a ${esc(T.lead.p)}<em>agenda</em></b><small>Confianza +10 · popularidad −3</small></button>`}${hr.assoc?'':`<button class="act" data-car="assoc" ${m.ag<1||m.cash<2e5?'disabled':''}><b>Fundar una asociación cívica<em>200 k$</em></b><small>Popularidad +8 y +1 cada trimestre</small></button>`}<button class="act" data-car="don" ${m.cash<1e5?'disabled':''}><b>Donar a hospitales y escuelas<em>10%</em></b><small>Popularidad +6 · confianza +2</small></button><button class="act" data-car="tv" ${m.ag<1?'disabled':''}><b>Entrevista en la TV local<em>agenda</em></b><small>Popularidad ±</small></button></div>`;
+  if(cur){h+=`<div class="card" style="border-color:#d9b26a;margin-top:8px"><div class="row"><b>${esc(cur.t(c))}</b><span class="note">${civ.car.t} trim. · ${cur.sal?usd(cur.sal)+'/año':'ingresos del banco'}</span></div><p class="note" style="margin:4px 0 6px">${esc(cur.d)}</p><div class="acts">${(LEVERS[cur.k]||[]).filter(l=>l[0]!=='jus_amn'||civ.wanted).map(l=>`<button class="act" data-car="lever" data-v="${l[0]}" ${m.ag<1?'disabled':''}><b>${l[1]}<em>agenda</em></b><small>${l[2]}</small></button>`).join('')}<button class="act red" data-car="quit"><b>Dejar el cargo</b><small></small></button></div></div>`}
+  else h+=`<p class="note" style="margin:8px 0 4px">Cargos a tu alcance</p><div class="acts">${CAREERS.map(x=>{const miss=careerReq(x,c);return`<button class="act" data-car="take" data-v="${x.k}" ${miss.length?'disabled':''}><b>${esc(x.t(c))}${x.buy?`<em>${usd(x.buy)}</em>`:x.sal?`<em>${usd(x.sal)}/año</em>`:''}</b><small>${miss.length?'Requiere: '+esc(miss.join(', ')):esc(x.d)}</small></button>`}).join('')}</div>`;
+  return h+'</div>'}
 function civSection(){const m=G.me,c=civInit(),d=G.dt||{},sp=d.spouse&&dp(d.spouse),hs=myHouses(),A=m.assets||[],veh=A.filter(a=>a.c==='coche'||a.c==='yate'||a.k==='jet'||a.k==='heli');
   const natOk=c.res!==G.player&&!c.nat.includes(c.res),T=G.C[c.res];
   let h=`<div class="sec"><h3>Dónde vives <small>${esc(nm(c.res))}${c.home?' · '+esc((A.find(a=>a.k===c.home)||{}).n||''):''}</small></h3>
@@ -7823,6 +7910,7 @@ function civSection(){const m=G.me,c=civInit(),d=G.dt||{},sp=d.spouse&&dp(d.spou
    ${c.res!==G.player?`<button class="act" data-civ="movehome" ${c.wanted?'disabled':''}><b>Volver a ${esc(nm(G.player))}</b><small>${c.wanted?'No puedes: te detendrían al llegar':'Regresas a tu país'}</small></button>`:''}
    ${natOk?`<button class="act" data-civ="nat" data-v="res" ${c.resT<4||m.cash<2.5e5?'disabled':''}><b>Solicitar la nacionalidad de ${esc(nm(c.res))}<em>250 k$</em></b><small>${c.resT<4?`Requiere 4 trimestres de residencia (llevas ${c.resT})`:'Cumples el plazo de residencia'}</small></button><button class="act" data-civ="nat" data-v="inv" ${m.cash<1.5e6?'disabled':''}><b>Ciudadanía por inversión<em>1,5 M$</em></b><small>Inmediata · protege frente a la extradición</small></button>`:''}
    ${c.nat.length>1&&c.nat.includes(G.player)?`<button class="act red" data-civ="renounce"><b>Renunciar a la nacionalidad de ${esc(nm(G.player))}</b><small>Nunca más podrás ocupar cargos allí · reputación −6</small></button>`:''}</div>`}</div>`;
+  h+=careerSection();
   if(!inPower()){const dests=[...new Set([...hs.map(x=>houseCountry(x.a)),...alive().filter(x=>x.id!==G.player&&x.gdp>1500).sort((a,b)=>b.gdp-a.gdp).slice(0,8).map(x=>x.id)])].filter(x=>x!==c.res).slice(0,10);
    h+=`<div class="sec"><h3>Viajar <small>${veh.length?veh.map(a=>esc(a.n)).join(' · '):'sin vehículos propios: vuelos comerciales'}</small></h3><div class="chips">${dests.map(x=>`<button class="chip" data-civ="trip" data-v="${x}" ${m.ag<1?'disabled':''}>${civVehicle(x)[0]} ${fl(x)} ${esc(nm(x))}</button>`).join('')}</div><p class="note">Cada viaje usa una acción de agenda. Con jet, helicóptero, yate o coche propios viajas gratis; si no, pagas 25 k$ por vuelo. En destino suelen surgir negocios y encuentros.</p></div>`}
   h+=`<div class="sec"><h3>Familia <small>${sp?esc(sp.n):'sin pareja estable'}${c.kids.length?' · '+c.kids.length+' hijo'+(c.kids.length>1?'s':''):''}</small></h3>
@@ -7988,7 +8076,7 @@ function dateClick(d){if(d.swipe!=null){swipe(d.swipe==='1');return true}if(d.da
 
 function lifeClick(b){const d=b.dataset;
   if(d.join){joinParty(d.join);return true}if(d.newparty){createParty();return true}
-  if(d.civ){civAct(d.civ,d.v);return true}  if(d.life){lifeAct(d.life);return true}if(d.steal){steal(+d.steal);return true}
+  if(d.car){careerAct(d.car,d.v);return true}  if(d.civ){civAct(d.civ,d.v);return true}  if(d.life){lifeAct(d.life);return true}if(d.steal){steal(+d.steal);return true}
   if(d.mb){const[k,v]=d.mb.split(':');if(!inPower())return true;G.mb[k]=+v;save();renderPanel();return true}
   if(d.mact){if(!inPower())return true;const[k,i]=d.mact.split(':'),a=MACT[k][+i];if(G.pc<a[1])return true;G.pc-=a[1];a[3]();G.svc[k]=cl(G.svc[k],0,100);log(`${a[0]}.`);save();renderAll();return true}
   if(d.prof){CPROF=d.prof;DMW=null;SAPP='le';sub.soc='lfam';renderPanel();return true}if(d.cprofx){CPROF=null;renderPanel();return true}
@@ -9073,7 +9161,7 @@ function renderTop(){const P=G.C[G.player],e=econ();document.body.classList.togg
   if(!inPower()){const m=G.me,c=civInit(),d=G.dt||{},sp=d.spouse&&dp(d.spouse),st={opp:'Líder de la oposición',priv:'Vida privada',jail:'En prisión'}[m.st]||'';
     $('#pName').textContent=m.name;$('#emb').innerHTML=mePortrait('mini')||(flagURL(G.player)?`<img class="flag" src="${flagURL(G.player)}" alt="">`:'');
     const sh=partyShares(),pi=PARTIES.findIndex(p=>p[0]===m.party),vote=pi>=0?sh[pi]:0;
-    const ch=[[`<span style="color:var(--gold)">${st}</span>`,'Situación'],[usd(m.cash),'Patrimonio'],[`<span class="${m.rep>60?'pos':m.rep<35?'neg':''}">${Math.round(m.rep)}</span>`,'Reputación'],[`${fl(c.res)} ${esc(nm(c.res))}`,'Residencia'],[sp?esc(sp.n.split(' ')[0])+(c.kids.length?' · '+c.kids.length+' hijo'+(c.kids.length>1?'s':''):''):c.kids.length?c.kids.length+' hijo'+(c.kids.length>1?'s':''):'—','Familia'],[m.ag,'Agenda'],[num(vote)+'%','Tu partido'],[(m.assets||[]).length,'Bienes']];
+    const ch=[[`<span style="color:var(--gold)">${st}</span>`,'Situación'],[usd(m.cash),'Patrimonio'],[`<span class="${m.rep>60?'pos':m.rep<35?'neg':''}">${Math.round(m.rep)}</span>`,'Reputación'],[`${fl(c.res)} ${esc(nm(c.res))}`,'Residencia'],[sp?esc(sp.n.split(' ')[0])+(c.kids.length?' · '+c.kids.length+' hijo'+(c.kids.length>1?'s':''):''):c.kids.length?c.kids.length+' hijo'+(c.kids.length>1?'s':''):'—','Familia'],[m.ag,'Agenda'],...(c.car?[[esc((CAREERS.find(x=>x.k===c.car.k)||{n:''}).n),'Cargo en '+esc(nm(c.car.c))]]:[[num(vote)+'%','Tu partido']]),[(m.assets||[]).length,'Bienes']];
     $('#chips').innerHTML=ch.map(([b,s])=>`<div class="chip"><b>${b}</b><small>${s}</small></div>`).join('');
     $('#dDate').textContent=dateStr();$('#dTurn').textContent=`Turno ${G.turn+1}`+(G.elecT!=null&&G.laws.reg===0?` · elecciones en ${G.elecT-G.turn} trim.`:'')+` · gobierna ${P.lead.n}`;
     $('#bNext').disabled=G.over;$('#nextTxt').textContent=G.over?'Partida terminada':'Siguiente trimestre';
@@ -9450,7 +9538,7 @@ function spyClick(b){const d=b.dataset,S=G&&spyInit();if(!S)return false;
   return false}
 addEventListener('change',e=>{if(G&&e.target.id==='spyT'){G.spyT=e.target.value;renderPanel()}});
 
-window.__cx={PROV,CAP,SHIPS,ROUTES,along,renderPanel,get M3(){return M3},m3Auto:()=>m3Auto(),setView:(x,y,w)=>{VB={x:x-w/2,y:y-w*.26,w,h:w*.52};setVBnow()},spyLaunch,spyTurn,spyInit,spyCh,checkEnd,rating,finTurn,get G(){return G},setSample:f=>{sampleFn=f},selC:id=>{sel=id;renderAll()},own:id=>OWN[id]?.length,budget:()=>budget(),econ:()=>econ(),intervene,declareWar,nextTurn,govApply,isMonarchy,govM,luxBuy,civAct,civEvent,civInit,resign,lifeAct,go:(p,sb)=>{panel=p;if(sb)sub[p]=sb;renderAll()},dateInit,genDatePool,enrich,cwOf,cwAct,cwTurn,get cw(){return G.cw}};
+window.__cx={PROV,CAP,SHIPS,ROUTES,along,renderPanel,get M3(){return M3},m3Auto:()=>m3Auto(),setView:(x,y,w)=>{VB={x:x-w/2,y:y-w*.26,w,h:w*.52};setVBnow()},spyLaunch,spyTurn,spyInit,spyCh,checkEnd,rating,finTurn,get G(){return G},setSample:f=>{sampleFn=f},selC:id=>{sel=id;renderAll()},own:id=>OWN[id]?.length,budget:()=>budget(),econ:()=>econ(),intervene,declareWar,nextTurn,govApply,isMonarchy,govM,luxBuy,civAct,civEvent,civInit,resign,lifeAct,go:(p,sb)=>{panel=p;if(sb)sub[p]=sb;renderAll()},dateInit,genDatePool,enrich,cwOf,cwAct,cwTurn,get cw(){return G.cw},careerAct,hostRel};
 }
 
 </script></body></html>
