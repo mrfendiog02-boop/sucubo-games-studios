@@ -9721,7 +9721,14 @@ function wcTurn(){const W=wcInit();W.yp=W.y;W.t--;
 EC.phName=ph=>({exp:'Expansión',boom:'Auge',rec:'Recesión',rcv:'Recuperación'}[ph]||ph);
 EC.wcVal=()=>{const W=wcInit();return (W.y-W.yp)*4*.7+W.y*.15};
 // Sustituye el ciclo sinusoidal de game3 (se llama una vez por turno dentro de nextTurn)
-worldCycle=function(){G.cyc=G.cyc||{ph:0,amp:1};const W=wcTurn();const v=EC.wcVal();G.cyc.v=v;return v};
+worldCycle=function(){G.cyc=G.cyc||{ph:0,amp:1};const W=wcTurn();const v=EC.wcVal();G.cyc.v=v;G.cyc.ph=Math.asin(cl(W.y/3.3,-1,1));G.cyc.amp=1;return v};
+// Efectos de guerra (módulo Guerra) sobre un país: bloqueo naval, bombardeo estratégico y movilización
+function ecWarFx(id){const o={bl:0,bomb:0,mob:0,war:0};const m=G.wm;if(!m)return o;o.mob=id===G.player?(m.mob||0):(m.ai&&m.ai[id]?m.ai[id].mob||0:0);
+  G.wars.forEach(w=>{const sd=w.a.includes(id)?'a':w.d.includes(id)?'d':null;if(!sd)return;o.war++;const ws=m.wars&&m.wars[w.id];if(!ws)return;const en=sd==='a'?'d':'a';if(ws.bl&&ws.bl[en])o.bl=1;if(ws.bomb&&ws.bomb[en])o.bomb=1});return o}
+// Precio real del petróleo (mercado del juego, incluye OPEP+ del módulo Mundo y shocks) relativo a su base
+function ecOilR(){return G.mk?cl(G.mk.p[0]/resBase(0),.3,5):1}
+// Nivel tecnológico del módulo Industria (0-12) relativo al esperado por renta: innovación → productividad
+function ecTechX(c){if(typeof ixTechLevel!=='function'||!G.ix)return 0;try{return cl((ixTechLevel(c.id)-ixTl0(c))*.12,-.4,.4)}catch(e){return 0}}
 // ---------- Crecimiento de los países IA (misma regla para todos) ----------
 function ecDemo(c){const cs=G.censo&&G.censo[c.id];return cs&&cs.wg!=null?cs.wg:0}// crecimiento de la población activa (% anual)
 function ecRisk(c){const m=mxOf(c);let p=Math.max(0,(c.debt-80)/35);if(c.stab<40)p+=1.5;if(c.dflt>0)p+=7;if(m.imf>0)p-=.8;if(c.psanc||c.sanc)p+=1.2;if(atWar(c.id).length)p+=1.5;const pc=EC.pc(c);if(pc<4000)p+=1.2;else if(pc<15000)p+=.5;return cl(p,0,18)}// prima de riesgo (puntos)
@@ -9729,7 +9736,7 @@ aiGrowth=function(c,cyc){const m=mxOf(c),W=wcInit(),pc=EC.pc(c);
   // potencial: tendencia propia que converge lentamente a la fórmula de convergencia + demografía + instituciones
   const potF=.6+3.6*cl((Math.log10(60000)-Math.log10(Math.max(600,pc)))/2,0,1);m.pot+=(potF-m.pot)*.006;
   const demo=ecDemo(c),inst=(c.stab-55)/90+(c.gov==='D'?.1:0);
-  let pot=m.pot+demo*.45+inst-(atWar(c.id).length?1.2:0)-(m.imf>0?.4:0);
+  const wf=ecWarFx(c);let pot=m.pot+demo*.45+inst-(wf.war?1.2:0)-(m.imf>0?.4:0)+ecTechX(c);
   // brecha de producción propia: sigue al ciclo mundial (más en economías abiertas) y a sus shocks
   const open=cl(.45+Math.log10(Math.max(10,c.gdp))*.12,.45,1);const occ=(OWN[c.id]||[]).filter(i=>G.pv[i].oc).length/Math.max(1,(OWN[c.id]||[]).length);
   let tgt=W.y*open-(atWar(c.id).length?5:0)-(c.sanc?3.5:0)-(c.psanc?1.2:0)-occ*9-(c.block>0?2.5:0)-(c.dflt>0?5:0)-(c.stab<30?3:c.stab<45?1:0)+(c.trade?.4:0);
@@ -9740,13 +9747,14 @@ aiGrowth=function(c,cyc){const m=mxOf(c),W=wcInit(),pc=EC.pc(c);
   const gp=m.gap;m.gap+=(tgt-m.gap)*.3+R(-.22,.22)*(c.pop<3?2:1);m.gap=cl(m.gap,-18,6);
   const gq=pot/4+(m.gap-gp);const g=gq*4;m.gq=gq;m.g=g;
   // inflación: ancla + brecha + shocks + oferta de dinero (tipo real negativo)
-  const tInf=m.anch+m.gap*.45+(W.shInf||0)+(W.oil-1)*3-(rr>rs+1?.8:rr<rs-1.5?1.2:0)+(c.dflt>0?9:0)+(c.stab<30?2.5:0);
+  const oilX=prodOf(c,0)-demandOf(c,0);const tInf=m.anch+m.gap*.45+(W.shInf||0)+(ecOilR()-1)*(oilX>0?1:2.6)-(rr>rs+1?.8:rr<rs-1.5?1.2:0)+(c.dflt>0?9:0)+(c.stab<30?2.5:0)+(wf.bl?3:0)+(wf.bomb?1.5:0)+wf.mob*1+(wf.war?1:0);
   m.inf+=(tInf-m.inf)*.25+R(-.25,.25);m.inf=cl(m.inf,-2,90);m.anch+=((m.inf>8?m.inf*.5:2.2)-m.anch)*.03;
   // banco central (regla de Taylor): tipo = neutral + inflación + 0,5·(inf−obj) + 0,4·brecha
   const tr=rs+m.inf+.5*(m.inf-2.5)+.4*m.gap;m.rate+=(cl(tr,0,80)-m.rate)*.4;
   // paro (ley de Okun) hacia la tasa natural
   m.un+=(-(g-pot)*.35)/4+(m.un0-m.un)*.04;m.un=cl(m.un,1.5,45);
   if(m.imf>0)m.imf--;
+  {const oi=G.org&&G.org.inf&&G.org.inf['fmi_'+c.id];if(oi&&oi>G.turn)m.imf=Math.max(m.imf,oi-G.turn)}// rescate del FMI decidido en Organizaciones (módulo Mundo)
   c.lg=c.lg==null?g:c.lg*.4+g*.6;return c.lg};
 // ---------- Deuda IA con prima de riesgo, ajuste automático, impago y rescate ----------
 aiDebt=function(c,g){const m=mxOf(c),prem=ecRisk(c),eff=(typeof EFFR!=='undefined')?EFFR[c.id]:null;if(m.rate0==null)m.rate0=m.rate;const base=eff!=null?eff+(m.rate-m.rate0)*.35:cl(m.rate*.6+1,0,30);const r=cl(base+prem*(eff!=null?.3:1)+Math.max(0,m.inf-m.anch)*.2,0,40);m.r=r;
@@ -9759,7 +9767,7 @@ aiDebt=function(c,g){const m=mxOf(c),prem=ecRisk(c),eff=(typeof EFFR!=='undefine
   if(c.debt>120&&prem>4.5&&c.stab<50&&Math.random()<.018+(c.debt-120)/800){const cut=Math.round(c.debt*.35);c.debt-=cut;c.dflt=8;m.imf=8;c.stab=cl(c.stab-8,0,100);m.gap-=3;
     log(`💸 ${nm(c.id)} suspende pagos: reestructura su deuda con una quita del ${cut}% del PIB y firma un programa de rescate con el FMI.`);
     (G.fin?.lent||[]).filter(l=>l.c===c.id).forEach(l=>{l.frz=false});}
-  else if(c.debt>110&&m.imf<=0&&c.stab<48&&Math.random()<.03){m.imf=8;c.stab=cl(c.stab-2,0,100);log(`🏛 ${nm(c.id)} acude al FMI: programa de ajuste a cambio de un crédito de emergencia.`)}};
+  else if(c.debt>110&&m.imf<=0&&c.stab<48&&!(G.org&&G.org.inf&&G.org.inf['fmi_'+c.id])&&Math.random()<.03){m.imf=8;c.stab=cl(c.stab-2,0,100);log(`🏛 ${nm(c.id)} acude al FMI: programa de ajuste a cambio de un crédito de emergencia.`)}};
 // ---------- Jugador: factores extra en econ(), inflación y tipo de interés ----------
 const econ0=econ;
 econ=function(){const e=econ0();const P=G.C[G.player],W=wcInit(),m=mxOf(P),f=FN();
@@ -9778,7 +9786,7 @@ finTurn=function(e){const P=G.C[G.player],f=G.fin,m=mxOf(P),W=wcInit();
   const crash=finTurn0(e);
   // inflación del jugador: ancla + brecha + política monetaria + shocks (sustituye la fórmula simple de game3)
   const pc=EC.pc(P),rs=pc>25000?.5:1.8;const gap=cl((e.g-(m.pot+ecDemo(P)*.45))*1.2+W.y*.5,-8,6);m.gap=gap;
-  const tInf=m.anch+gap*.45+(W.shInf||0)+(W.oil-1)*3+[1.6,0,-1.3][f.cb??1]+(P.debt>130?.6:0)+(f.dflt>0?8:0);
+  const wf=ecWarFx(G.player),oilX=prodOf(P,0)-demandOf(P,0);const tInf=m.anch+gap*.45+(W.shInf||0)+(ecOilR()-1)*(oilX>0?1:2.6)+[1.6,0,-1.3][f.cb??1]+(P.debt>130?.6:0)+(f.dflt>0?8:0)+(wf.bl?3:0)+(wf.bomb?1.5:0)+wf.mob*1+(wf.war?.8:0);m.wf=wf;
   f.inf+=(tInf+(f.anch||0)-f.inf)*.25+R(-.25,.25);f.inf=cl(f.inf,-2,90);m.inf=f.inf;m.anch+=((f.inf>8?f.inf*.5:2.2)-m.anch)*.03;
   m.rate=f.inf+rs+[-1.5,0,1.5][f.cb??1];
   // paro del jugador
@@ -9834,7 +9842,7 @@ function csTurn(c,wpc,W){const cs=csOf(c),pc=EC.pc(c),isP=c.id===G.player;
   const tot=Math.max(.01,n0+n1+n2);cs.a=[n0/tot,n1/tot,n2/tot];
   const wgOld=cs.w1||n1;cs.w1=n1;cs.wg=cs.q>0?cl((n1/Math.max(.001,wgOld)-1)*400,-6,6):0;
   cs.b=b;cs.d=d;cs.mig=mig;c.pop=Math.max(.01,tot);cs.pl=c.pop;cs.q++;
-  cs.h.push([G.turn,+c.pop.toFixed(2),+(b*4).toFixed(2),+(d*4).toFixed(2),+(mig*4).toFixed(2)]);if(cs.h.length>(isP?80:24))cs.h.shift()}
+  cs.h.push([G.turn,+c.pop.toFixed(2),+(b*4).toFixed(3),+(d*4).toFixed(3),+(mig*4).toFixed(3)]);if(cs.h.length>(isP?80:8))cs.h.shift()}
 // Anula el crecimiento demográfico del motor base: lo lleva el censo
 popRate=function(){return 0};
 // La migración por nivel de vida del módulo Sociedad se integra en el censo (evita contarla dos veces)
@@ -9880,14 +9888,16 @@ const BZ_KW=[['oil',/petro|oil|energ[iy]|gas|aramco|exxon|shell|bp$|eni$|repsol|
  ['air',/airline|airways|emirates|ryanair|latam|avianca|qantas|air new|pia$|air maroc|maersk|dhl|cn rail|aerolíneas|dp world|canal de suez/i],
  ['tele',/telecom|telefónica|américa móvil|telkom|mtn|safaricom|viettel|ethio telecom|ericsson|nokia/i]];
 function bzSub(n,s){for(const[k,re]of BZ_KW)if(re.test(n))return k;return s==='tec'?'tech':s==='fin'?'bank':s==='ext'?'oil':s==='agr'?'food':s==='man'?'ind':'ret'}
-function bzInit(){if(!G.bolsa){G.bolsa={cos:[],w:{v:1000,h:[1000],r:0},sov:[],news:[],n:0,reg:'normal',t:0};bzBuild()}bzSyncMine();return G.bolsa}
+function bzInit(){if(!G.bolsa){G.bolsa={cos:[],w:{v:1000,h:[1000],r:0},sov:[],news:[],n:0,reg:'normal',t:0};bzBuild()}else if(G.bolsa.cos.length&&Array.isArray(G.bolsa.cos[0].h[0]))bzCompact();bzSyncMine();return G.bolsa}
 function bzBuild(){const B=G.bolsa;const seen=new Set(B.cos.map(x=>x.id));
   alive().forEach(c=>{const l=COMP[c.id];if(!l)return;l.forEach((x,i)=>{const id=c.id+'|'+x.n;if(seen.has(id))return;const k=bzSub(x.n,x.s),S=BZ_SEC[k];const p0=+(12+(hash(x.n)%37)*9.7).toFixed(2);const mcap=c.gdp*.085*Math.pow(.78,i)*(x.st?.6:1);
-    B.cos.push({id,c:c.id,n:x.n,s:x.s,k,p:p0,p0,h:[[p0,p0*1.02,p0*.98,p0]],sh:Math.max(1,Math.round(mcap/p0*1000)),st:!!x.st,per:S[4]*R(.8,1.25),dy:S[3]*R(.8,1.2),r:0,ry:0})})})}
+    B.cos.push({id,c:c.id,n:x.n,s:x.s,k,p:p0,p0,h:[p0],sh:Math.max(1,Math.round(mcap/p0*1000)),st:!!x.st,per:+(S[4]*R(.8,1.25)).toFixed(1),dy:+(S[3]*R(.8,1.2)).toFixed(2),r:0,ry:0})})})}
+// Migración de partidas antiguas: velas OHLC → solo cierres (el guardado baja de 300 KB a 70 KB); las velas se reconstruyen al dibujar
+function bzCompact(){const B=G.bolsa;B.cos.forEach(x=>{if(x.h.length&&Array.isArray(x.h[0]))x.h=x.h.map(v=>v[3])})}
 // Empresas del jugador que cotizan (estatales con OPV y negocios personales en bolsa) → se listan en su bolsa
 function bzSyncMine(){const B=G.bolsa,P=G.C[G.player];const ids=new Set();
-  (G.cos||[]).forEach((c,i)=>{if(!c.ipo)return;const id=G.player+'|'+c.n;ids.add(id);let x=B.cos.find(y=>y.id===id);if(!x){const k=bzSub(c.n,c.s),p0=+(20+(hash(c.n)%30)*5).toFixed(2);x={id,c:G.player,n:c.n,s:c.s,k,p:p0,p0,h:[[p0,p0,p0,p0]],sh:Math.max(1,Math.round(c.v*1000/p0)),st:true,per:BZ_SEC[k][4],dy:BZ_SEC[k][3],r:0,ry:0,mine:'cos',vp:c.v};B.cos.push(x);bzNews(`OPV: ${c.n} debuta en la ${G.ex[G.player]?.n||'bolsa de '+nm(G.player)} a ${num(p0,2)} $ por acción.`,id,0)}x.mine='cos';x.vref=c.v});
-  (G.me?.biz||[]).forEach(b=>{if(!b.ipo)return;const id=G.player+'|'+b.n;ids.add(id);let x=B.cos.find(y=>y.id===id);if(!x){const k=bzSub(b.n,{tec:'tec',ind:'man',inmo:'ser',rest:'ser',cons:'ser'}[b.k]||'ser'),p0=+(8+(hash(b.n)%25)*2.3).toFixed(2);x={id,c:b.c||G.player,n:b.n,s:'ser',k,p:p0,p0,h:[[p0,p0,p0,p0]],sh:Math.max(1,Math.round(b.v/1e6/p0*1000)),st:false,per:BZ_SEC[k][4],dy:BZ_SEC[k][3]*.5,r:0,ry:0,mine:'biz',vp:b.v};B.cos.push(x);bzNews(`OPV: ${b.n}, la empresa de ${G.me.name}, sale a bolsa a ${num(p0,2)} $.`,id,0)}x.mine='biz';x.vref=b.v});
+  (G.cos||[]).forEach((c,i)=>{if(!c.ipo)return;const id=G.player+'|'+c.n;ids.add(id);let x=B.cos.find(y=>y.id===id);if(!x){const k=bzSub(c.n,c.s),p0=+(20+(hash(c.n)%30)*5).toFixed(2);x={id,c:G.player,n:c.n,s:c.s,k,p:p0,p0,h:[p0],sh:Math.max(1,Math.round(c.v*1000/p0)),st:true,per:BZ_SEC[k][4],dy:BZ_SEC[k][3],r:0,ry:0,mine:'cos',vp:c.v};B.cos.push(x);bzNews(`OPV: ${c.n} debuta en la ${G.ex[G.player]?.n||'bolsa de '+nm(G.player)} a ${num(p0,2)} $ por acción.`,id,0)}x.mine='cos';x.vref=c.v});
+  (G.me?.biz||[]).forEach(b=>{if(!b.ipo)return;const id=G.player+'|'+b.n;ids.add(id);let x=B.cos.find(y=>y.id===id);if(!x){const k=bzSub(b.n,{tec:'tec',ind:'man',inmo:'ser',rest:'ser',cons:'ser'}[b.k]||'ser'),p0=+(8+(hash(b.n)%25)*2.3).toFixed(2);x={id,c:b.c||G.player,n:b.n,s:'ser',k,p:p0,p0,h:[p0],sh:Math.max(1,Math.round(b.v/1e6/p0*1000)),st:false,per:BZ_SEC[k][4],dy:BZ_SEC[k][3]*.5,r:0,ry:0,mine:'biz',vp:b.v};B.cos.push(x);bzNews(`OPV: ${b.n}, la empresa de ${G.me.name}, sale a bolsa a ${num(p0,2)} $.`,id,0)}x.mine='biz';x.vref=b.v});
   B.cos.forEach(x=>{if(x.mine&&!ids.has(x.id))x.dead=1})}
 function bzNews(txt,id,r){const B=G.bolsa;B.news.unshift({t:G.turn,txt,id,r});if(B.news.length>40)B.news.pop()}
 const BZ_NEWS=[['Presenta resultados récord y eleva previsiones',.12,null],['Lanza un profit warning: los beneficios caen',-.14,null],['Anuncia una gran fusión con un competidor',.16,null],['Escándalo contable: la fiscalía investiga sus cuentas',-.3,null],['Lanza un producto que arrasa en el mercado',.1,'tech'],['Ciberataque masivo paraliza sus sistemas',-.09,'tech'],['Descubre un gran yacimiento',.13,'oil'],['Vertido y multa millonaria',-.11,'oil'],['Nuevo contrato militar multimillonario',.12,'def'],['Un regulador aprueba su nuevo fármaco estrella',.17,'pharma'],['Ensayo clínico fallido',-.16,'pharma'],['Huelga indefinida en sus plantas',-.07,'auto'],['Récord de ventas de vehículos eléctricos',.1,'auto'],['Rescate público tras problemas de liquidez',-.22,'bank'],['Supera las pruebas de solvencia con nota',.07,'bank'],['Apagón masivo por fallo en la red',-.08,'util'],['Sube tarifas con permiso del regulador',.06,'util'],['Colapso de ventas por la caída del turismo',-.12,'air'],['Abre nuevas rutas y bate récord de pasajeros',.09,'air'],['Recompra masiva de acciones',.06,null],['Recorte del dividendo',-.08,null],['Entra en el índice mundial de referencia',.05,null],['Demanda colectiva de consumidores',-.07,'ret'],['Expansión internacional a 20 países',.09,'ret'],['Cosecha histórica y precios altos',.07,'food'],['Retirada de productos por contaminación',-.09,'food'],['Fichaje de un consejero delegado estrella',.05,null],['Dimisión del consejero delegado tras un escándalo',-.1,null],['Nacionalización parcial por decreto',-.18,null],['Sube el precio del mineral y dispara el beneficio',.11,'mine'],['Derrumbe en una mina: suspende la producción',-.12,'mine'],['Colección agotada en horas: ventas récord',.09,'lux'],['Caída del consumo de lujo en Asia',-.1,'lux'],['Gana la subasta de espectro 5G',.06,'tele'],['Multa por abuso de posición dominante',-.07,'tele']];
@@ -9912,11 +9922,11 @@ function bzTurn(){const B=bzInit(),W=wcInit(),P=G.C[G.player];B.t=G.turn;
     if(x.mine&&x.vref!=null&&x.vp!=null&&x.vp>0){r=r*.3+(x.vref/x.vp-1)*.7}x.vp=x.vref;
     if(x.st&&c.gov==='A')r*=.6;
     if(Math.random()<.025){const pool=BZ_NEWS.filter(n=>!n[2]||n[2]===x.k);const n=pick(pool);r+=n[1]*R(.7,1.3);bzNews(`${x.n} (${nm(x.c)}): ${n[0]}.`,x.id,n[1])}
-    r=cl(r,-.6,.8);const o=x.p,cNew=Math.max(.05,o*(1+r));const hi=Math.max(o,cNew)*(1+Math.abs(R(0,S[1]*.5))),lo=Math.min(o,cNew)*(1-Math.abs(R(0,S[1]*.5)));
-    x.p=+cNew.toFixed(2);x.r=r*100;x.h.push([+o.toFixed(2),+hi.toFixed(2),+lo.toFixed(2),x.p]);if(x.h.length>40)x.h.shift();
-    const y=x.h.length>4?x.h[x.h.length-5][3]:x.h[0][0];x.ry=(x.p/y-1)*100;
+    r=cl(r,-.6,.8);const o=x.p,cNew=Math.max(.05,o*(1+r));
+    x.p=+cNew.toFixed(2);x.r=+(r*100).toFixed(2);x.h.push(x.p);if(x.h.length>40)x.h.shift();
+    const y=x.h.length>4?x.h[x.h.length-5]:x.h[0];x.ry=+((x.p/y-1)*100).toFixed(1);
     // PER se mueve con el precio y el ciclo; el dividendo con los beneficios
-    x.per=cl(x.per*(1+r*.6)*(1-(W.y-W.yp)*.01),4,90)});
+    x.per=+cl(x.per*(1+r*.6)*(1-(W.y-W.yp)*.01),4,90).toFixed(1)});
   B.cos=B.cos.filter(x=>!x.dead||bzHeld(x.id));
   // 4) posiciones del Estado y personales: dividendos
   B.sov.forEach(p=>{const x=bzCo(p.id);if(!x||p.short)return;recv(x.p*p.q*x.dy/400/1000)});
@@ -9946,6 +9956,8 @@ const stkSell0=stkSell;
 stkSell=function(i){const m=G.me,s=m.stk?.[i];if(!s||!s.bx)return stkSell0(i);const x=bzCo(s.bx);const v=s.short?Math.max(0,s.amt+(s.p0-(x?x.p:s.p0))*s.q):(x?x.p*s.q:s.v);m.cash+=v*.995;m.stk.splice(i,1);log(`${m.name} ${s.short?'cierra el corto sobre':'vende sus acciones de'} ${s.n} por ${usd(v*.995)}.`);save();renderAll()};
 const stkTurn0=stkTurn;stkTurn=function(){const m=G.me;if(!m)return;const keep=(m.stk||[]).filter(s=>s.bx);m.stk=(m.stk||[]).filter(s=>!s.bx);stkTurn0();m.stk=m.stk.concat(keep)};
 // --- gráficos ---
+// Velas trimestrales reconstruidas a partir de los cierres: apertura = cierre anterior; máximo/mínimo según la volatilidad (determinista por clave)
+function bzOHLC(cl_,vol,key){if(!cl_||cl_.length<2)return[];const out=[];for(let i=1;i<cl_.length;i++){const o=cl_[i-1],c=cl_[i],h1=(hash(key+'|'+i)%1000)/1000,h2=(hash(key+'|'+i+'b')%1000)/1000;const hi=Math.max(o,c)*(1+vol*.55*h1),lo=Math.min(o,c)*(1-vol*.55*h2);out.push([o,hi,lo,c])}return out}
 function bzCandles(h,W=380,H=150){if(!h||h.length<2)return'<p class="empty">Aún no hay historial de cotización.</p>';const n=h.length,mn=Math.min(...h.map(x=>x[2])),mx=Math.max(...h.map(x=>x[1]));const pl=40,pr=6,pt=6,pb=16,cw=(W-pl-pr)/n;const Y=v=>pt+(H-pt-pb)*(1-(v-mn)/Math.max(1e-6,mx-mn));
   let g='';for(let k=0;k<=3;k++){const v=mn+(mx-mn)*k/3,y=Y(v);g+=`<line x1="${pl}" x2="${W-pr}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" class="gl"/><text x="${pl-4}" y="${(y+3.5).toFixed(1)}" text-anchor="end">${v>=100?Math.round(v):num(v,1)}</text>`}
   h.forEach((c,i)=>{const [o,hi,lo,cl_]=c,up=cl_>=o,x=pl+i*cw+cw/2,col=up?'#7fc29b':'#e07a6a';g+=`<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${Y(hi).toFixed(1)}" y2="${Y(lo).toFixed(1)}" stroke="${col}" stroke-width="1"/><rect x="${(x-cw*.32).toFixed(1)}" y="${Y(Math.max(o,cl_)).toFixed(1)}" width="${(cw*.64).toFixed(1)}" height="${Math.max(1,Math.abs(Y(o)-Y(cl_))).toFixed(1)}" fill="${col}"/>`});
@@ -9970,10 +9982,10 @@ MODS.panel.bolsa=()=>{const B=bzInit(),P=G.C[G.player],s=sub.bolsa||'idx',W=wcIn
       <div class="seg" style="margin-top:6px">${[['cap','Mayores'],['up','Suben más'],['dn','Caen más'],['dy','Dividendo']].map(([k,n])=>`<button data-bzo="${k}" class="${ord===k?'on':''}">${n}</button>`).join('')}</div></div>
       <div class="sec"><h3>Empresas cotizadas <small>${l.length} de ${B.cos.length}</small></h3>${l.slice(0,60).map(bzRow).join('')||'<p class="empty">Ninguna empresa coincide.</p>'}${l.length>60?'<p class="note">Se muestran las 60 primeras: afina el filtro.</p>':''}</div>`}
   if(s==='co'){const x=bzCo(G.bzSel)||B.cos.filter(y=>!y.dead).sort((a,b)=>bzMcap(b)-bzMcap(a))[0];if(!x)h+='<p class="empty">Elige una empresa en la pestaña Empresas.</p>';else{G.bzSel=x.id;const c=G.C[x.c],S=BZ_SEC[x.k],pw=inPower(),bl=bzBlock(x),sovP=B.sov.map((p,i)=>[p,i]).filter(([p])=>p.id===x.id),perP=(G.me?.stk||[]).map((p,i)=>[p,i]).filter(([p])=>p.bx===x.id);
-      const eps=x.p/Math.max(1,x.per),hi52=Math.max(...x.h.slice(-4).map(v=>v[1])),lo52=Math.min(...x.h.slice(-4).map(v=>v[2]));
+      const eps=x.p/Math.max(1,x.per),oh=bzOHLC(x.h,S[1],x.id).slice(-4),hi52=oh.length?Math.max(...oh.map(v=>v[1])):x.p,lo52=oh.length?Math.min(...oh.map(v=>v[2])):x.p;
       h+=`<div class="sec"><h3>${esc(x.n)} <small>${fl(x.c)} ${esc(nm(x.c))} · ${S[0]}${x.st?' · empresa estatal':''}${x.mine?' · <span class="pos">tu empresa</span>':''}</small></h3>
       <div class="kpi" style="grid-template-columns:repeat(4,1fr)"><div><b>${num(x.p,2)} $</b><small>Precio</small></div><div><b class="${x.r>=0?'pos':'neg'}">${pct(x.r)}</b><small>Trimestre</small></div><div><b class="${x.ry>=0?'pos':'neg'}">${pct(x.ry)}</b><small>Último año</small></div><div><b>${fmt(bzMcap(x))} $</b><small>Capitalización</small></div></div>
-      ${bzCandles(x.h)}
+      ${bzCandles(bzOHLC(x.h,S[1],x.id))}
       <div class="card"><div class="row"><span>PER</span><span>${num(x.per,1)}× · beneficio por acción ${num(eps,2)} $</span></div><div class="row"><span>Rentabilidad por dividendo</span><span class="pos">${num(x.dy,1)}% anual</span></div><div class="row"><span>Volatilidad del sector</span><span>${S[1]>=.1?'alta':S[1]>=.07?'media':'baja'} (±${Math.round(S[1]*100)}%/trim.) · beta ${num(S[2],1)}</span></div><div class="row"><span>Máx. / mín. del año</span><span>${num(hi52,2)} / ${num(lo52,2)} $</span></div><div class="row"><span>Acciones en circulación</span><span>${(x.sh/1000)>=1?num(x.sh/1000,1)+' mil M':Math.round(x.sh)+' M'}</span></div>${bl?`<div class="row"><span class="neg">⛔ ${bl}</span><span></span></div>`:''}</div></div>
       <div class="sec"><h3>Fondo soberano <small>${pw?'desde reservas · '+fmt(G.fin.res)+' $ disponibles':'solo el gobierno'}</small></h3>${sovP.map(([p,i])=>{const v=p.short?Math.max(0,p.cost+(p.p0-x.p)*p.q/1000):x.p*p.q/1000;return`<div class="co"><div><b>${p.short?'Corto':'Largo'} · ${fmt(p.cost)} $ invertidos</b><small>vale ${fmt(v)} $ · <span class="${v>=p.cost?'pos':'neg'}">${pct((v/Math.max(.001,p.cost)-1)*100)}</span></small></div><button class="btn" data-bzss="${i}" ${pw?'':'disabled'}>${p.short?'Cerrar':'Vender'}</button></div>`}).join('')}
         <div class="acts">${[.1,.5,2].map(pp=>`<button class="act" data-bzsb="${esc(x.id)}:${pp}" ${!pw||bl||G.fin.res<P.gdp*pp/100?'disabled':''}><b>Comprar ${num(pp,1)}% PIB<em>${fmt(P.gdp*pp/100)}</em></b><small>Dividendos ${num(x.dy,1)}% al año</small></button>`).join('')}<button class="act red" data-bzsb="${esc(x.id)}:0.5:s" ${!pw||bl||G.fin.res<P.gdp*.005?'disabled':''}><b>Vender en corto 0,5% PIB<em>${fmt(P.gdp*.005)}</em></b><small>Ganas si cae; pierdes la garantía si sube un 100%</small></button></div></div>
@@ -10051,16 +10063,109 @@ function rtMount(){if(document.getElementById('ecoTicker'))return;const bot=docu
   RT.el=d;if(!RT.t)RT.t=setInterval(rtTick,1800);document.addEventListener('visibilitychange',()=>{if(!document.hidden)rtTick()})}
 // Tipo de cambio sencillo por país (índice, 1 = inicio): se deprecia con inflación alta, déficit, impago y shocks emergentes
 function ecFxTurn(){const W=wcInit();alive().forEach(c=>{const m=mxOf(c);const inf=m.inf,usd_=G.C.USA?mxOf(G.C.USA).inf:2.8;let d=-(inf-usd_)/400-(c.dflt>0?.08:0)-(c.sanc?.03:0)+(m.gap-(m.gapP??m.gap))*.004+R(-.012,.012);
-    if(W.sh.some(s=>s.k==='emer')&&EC.pc(c)<15000)d-=.03;if(c.id==='USA')d=0;m.cur=cl((m.cur||1)*(1+d),.001,100);m.curh=(m.curh||[1]).concat([+m.cur.toFixed(4)]).slice(-40)})}
+    if(W.sh.some(s=>s.k==='emer')&&EC.pc(c)<15000)d-=.03;if(c.id==='USA')d=0;m.cur=+cl((m.cur||1)*(1+d),.001,100).toFixed(4);m.curh=(m.curh||[1]).concat([m.cur]).slice(-12)})}
+// ===================== COMERCIO: red comercial, balanza por socio, contratos de importación y embargos =====================
+// G.trd = {imp:[{c,r,q,p,t,t0}] contratos de importación a precio fijo, emb:{ISO:[r…]} embargos del jugador, embP:{ISO:[r…]} embargos contra el jugador}
+function trInit(){if(!G.trd)G.trd={imp:[],emb:{},embP:{},n:0};const T=G.trd;T.imp=T.imp||[];T.emb=T.emb||{};T.embP=T.embP||{};return T}
+EC.dist=(a,b)=>{const k=a<b?a+b:b+a;let d=EC._dc&&EC._dc[k];if(d!=null)return d;const pa=PROV[CAP[a]],pb=PROV[CAP[b]];d=pa&&pb?Math.hypot(pa.x-pb.x,pa.y-pb.y):400;(EC._dc=EC._dc||{})[k]=d;return d};
+EC.prox=(a,b)=>1/(1+Math.pow(EC.dist(a,b)/55,1.5));
+function trAtWar(a,b){return G.wars.some(w=>(w.a.includes(a)&&w.d.includes(b))||(w.a.includes(b)&&w.d.includes(a)))}
+function trOrg(o,a,b){return typeof orgIs==='function'&&G.org&&orgIs(o,a)&&orgIs(o,b)}
+// factor político del par (0 = sin comercio)
+function trPol(a,b){const A=G.C[a],B=G.C[b];if(!A||!B||trAtWar(a,b))return 0;let f=1;const pl=a===G.player||b===G.player;
+  if(pl){const o=a===G.player?B:A;if(o.psanc||o.sanc)f*=.12;if(o.trade)f*=1.4;f*=(typeof LAWS!=='undefined'&&LAWS.com&&LAWS.com.tr)?LAWS.com.tr[G.laws.com]:1}
+  if(A.bloc===B.bloc)f*=1.25;if(trOrg('ue',a,b))f*=1.9;else if(trOrg('mercosur',a,b)||trOrg('asean',a,b))f*=1.5;else if(trOrg('omc',a,b))f*=1.1;
+  if(G.org&&G.org.sanc&&(G.org.sanc[a]||G.org.sanc[b]))f*=.5;return f}
+// oferta/demanda de todos los países (caché por turno)
+EC.sd=()=>{if(EC._sd&&EC._sd.t===G.turn&&EC._sd.n===alive().length)return EC._sd;const S={},D={};alive().forEach(c=>{const s=[],d=[];for(let i=0;i<RES.length;i++){const p=prodOf(c,i),q=demandOf(c,i);s.push(Math.max(0,p-q));d.push(Math.max(0,q-p))}S[c.id]=s;D[c.id]=d});return EC._sd={t:G.turn,n:alive().length,S,D}};
+// escala gravitatoria: exportaciones manufactureras totales de cada país ≈ PIB·apertura·5,5 %/trim.
+EC.grav=()=>{if(EC._gv&&EC._gv.t===G.turn)return EC._gv;const al=alive(),raw={},sc={};al.forEach(a=>{let s=0;const ga=Math.pow(a.gdp,.7);al.forEach(b=>{if(a===b)return;s+=ga*Math.pow(b.gdp,.9)*EC.prox(a.id,b.id)*trPol(a.id,b.id)});raw[a.id]=s});
+  al.forEach(a=>{const open=cl(.9-Math.log10(Math.max(10,a.gdp))*.14,.25,.8);sc[a.id]=raw[a.id]>0?a.gdp*open*.055/raw[a.id]:0});return EC._gv={t:G.turn,sc}};
+// socios comerciales de un país: [{id,exp,imp,items:{r:[exp,imp]}}] en mil M$ por trimestre
+function ecTrade(id){const c=G.C[id];if(!c)return[];EC._tr=EC._tr||{};const ck=EC._tr[id];if(ck&&ck.t===G.turn)return ck.l;
+  const sd=EC.sd(),gv=EC.grav(),T=trInit(),al=alive().filter(x=>x.id!==id),out={};const Sa=sd.S[id],Da=sd.D[id],isP=id===G.player,emb=isP?T.emb:null;
+  const add=(b,i,e,m)=>{const o=out[b]||(out[b]={id:b,exp:0,imp:0,it:{}});o.exp+=e;o.imp+=m;if(i!=null&&(e||m)){const v=o.it[i]||(o.it[i]=[0,0]);v[0]+=e;v[1]+=m}};
+  // manufacturas y servicios (gravedad)
+  const ga=Math.pow(c.gdp,.7),gb9=Math.pow(c.gdp,.9);al.forEach(b=>{const w=EC.prox(id,b.id)*trPol(id,b.id);if(!w)return;add(b.id,null,gv.sc[id]*ga*Math.pow(b.gdp,.9)*w,gv.sc[b.id]*Math.pow(b.gdp,.7)*gb9*w)});
+  // materias primas y manufacturas básicas: excedentes hacia países en déficit, ponderado por cercanía y política
+  for(let i=0;i<RES.length;i++){const p=mkP(i)*.3;
+    if(Sa[i]>.005){let tot=0;const ws=[];al.forEach(b=>{const d=sd.D[b.id][i];if(d<=0)return;if(emb&&emb[b.id]&&emb[b.id].includes(i))return;if(!isP&&T.emb[id]&&T.emb[id].includes(i))return;const w=d*EC.prox(id,b.id)*trPol(id,b.id);if(w>0){ws.push([b.id,w]);tot+=w}});if(tot>0)ws.forEach(([b,w])=>add(b,i,Sa[i]*w/tot*p,0))}
+    if(Da[i]>.005){let tot=0;const ws=[];al.forEach(b=>{const s=sd.S[b.id][i];if(s<=0)return;if(isP&&T.embP[b.id]&&T.embP[b.id].includes(i))return;if(!isP&&T.emb[b.id]&&T.emb[b.id].includes(i)&&b.id===G.player)return;const w=s*EC.prox(id,b.id)*trPol(id,b.id);if(w>0){ws.push([b.id,w]);tot+=w}});if(tot>0)ws.forEach(([b,w])=>add(b,i,0,Da[i]*w/tot*p))}}
+  // contratos del jugador (exportación del motor e importación a precio fijo)
+  if(isP){(G.exp?.c||[]).forEach(x=>add(x.c,x.r,x.q*x.p*.3,0));T.imp.forEach(x=>add(x.c,x.r,0,x.q*x.p*.3))}else{(G.exp?.c||[]).filter(x=>x.c===id).forEach(x=>add(G.player,x.r,0,x.q*x.p*.3));T.imp.filter(x=>x.c===id).forEach(x=>add(G.player,x.r,x.q*x.p*.3,0))}
+  const l=Object.values(out).map(o=>{o.tot=o.exp+o.imp;return o}).sort((a,b)=>b.tot-a.tot);EC._tr[id]={t:G.turn,l};return l}
+function trTop(id,n=5){return ecTrade(id).slice(0,n)}
+function trWith(a,b){return ecTrade(a).find(o=>o.id===b)||{id:b,exp:0,imp:0,it:{},tot:0}}
+const trRN=i=>RES[i][1].toLowerCase();
+function trItems(o,n=2){return Object.entries(o.it).sort((x,y)=>(y[1][0]+y[1][1])-(x[1][0]+x[1][1])).slice(0,n).map(([i,v])=>`${trRN(+i)}${v[0]>v[1]?' ↗':' ↙'}`).join(', ')}
+// ---------- embargos selectivos ----------
+function trEmbargo(id,r){const T=trInit(),P=G.C[G.player],X=G.C[id];if(!X||!inPower()||G.over)return;const l=T.emb[id]||(T.emb[id]=[]);
+  if(l.includes(r)){T.emb[id]=l.filter(x=>x!==r);if(!T.emb[id].length)delete T.emb[id];X.rel=cl(X.rel+4,-100,100);log(`${nm(G.player)} levanta el embargo de ${trRN(r)} a ${nm(id)}.`);EC._tr={};save();renderAll();return}
+  if(G.pc<2){toast('Necesitas 2 PC');return}G.pc-=2;l.push(r);X.rel=cl(X.rel-15,-100,100);EC._tr={};
+  (G.exp?.c||[]).forEach(x=>{if(x.c===id&&x.r===r)x.t=0});
+  log(`🚫 ${nm(G.player)} decreta un embargo de ${trRN(r)} contra ${nm(id)}.`);toast(`🚫 Embargo de ${esc(trRN(r))} a <b>${esc(nm(id))}</b>`);save();renderAll()}
+function trAiEmbargo(id,r,why){const T=trInit(),X=G.C[id];const l=T.embP[id]||(T.embP[id]=[]);if(l.includes(r))return;l.push(r);T.imp.forEach(x=>{if(x.c===id&&x.r===r)x.t=0});EC._tr={};
+  log(`🚫 ${nm(id)} prohíbe exportar ${trRN(r)} a ${nm(G.player)}${why?' '+why:''}.`);try{toast(`🚫 <b>${esc(nm(id))}</b> embarga tu ${esc(trRN(r))}`)}catch(e){}}
+// efecto trimestral de los embargos: el embargado pierde suministro (PIB e inflación); el que embarga pierde ingresos
+function trEmbTurn(){const T=trInit(),P=G.C[G.player],sd=EC.sd();T.fx={};
+  for(const id in T.emb){const X=G.C[id];if(!X||!OWN[id]?.length){delete T.emb[id];continue}
+    const o=trWith(G.player,id);let lost=0;T.emb[id].forEach(r=>{// cuota del déficit de X que cubría el jugador antes del embargo
+      const Sp=sd.S[G.player][r],Dx=sd.D[id][r];if(!(Sp>0&&Dx>0))return;const w=Dx*EC.prox(G.player,id)*trPol(G.player,id);let tot=0;alive().forEach(b=>{if(b.id===G.player)return;const d=sd.D[b.id][r];if(d>0)tot+=d*EC.prox(G.player,b.id)*trPol(G.player,b.id)});const share=tot>0?Math.min(1,Sp*w/tot/Math.max(.001,Dx)):0;// fracción del déficit de X que suministraba el jugador
+      const dep=Dx*mkP(r)*.3/Math.max(1,X.gdp);const dmg=cl(share*dep*2.2,0,.015);X.gdp*=1-dmg;mxOf(X).inf+=share*1.5;lost+=Sp*w/Math.max(.001,tot)*mkP(r)*.3*.25;(T.fx[id]=T.fx[id]||[]).push([r,dmg])});
+    if(lost>0)pay(lost);X.rel=cl(X.rel-1,-100,100);
+    // represalia: embargo sobre algo que te vende
+    if(Math.random()<.06&&!T.embP[id]){const o2=trWith(G.player,id);const best=Object.entries(o2.it).filter(([i,v])=>v[1]>0).sort((a,b)=>b[1][1]-a[1][1])[0];if(best&&sd.D[G.player][+best[0]]>0)trAiEmbargo(id,+best[0],'en represalia')}}
+  for(const id in T.embP){const X=G.C[id];if(!X||!OWN[id]?.length||(X.rel>-5&&!T.emb[id]&&Math.random()<.2)){if(X&&OWN[id]?.length)log(`${nm(id)} levanta su embargo a ${nm(G.player)}.`);delete T.embP[id];EC._tr={};continue}
+    // el jugador paga un sobrecoste por reorientar importaciones
+    T.embP[id].forEach(r=>{const Sx=sd.S[id][r],Dp=sd.D[G.player][r];if(!(Sx>0&&Dp>0))return;let tot=0,wx=0;alive().forEach(b=>{if(b.id===G.player)return;const s=sd.S[b.id][r];if(s>0){const w=s*EC.prox(G.player,b.id)*Math.max(.3,trPol(G.player,b.id));tot+=w;if(b.id===id)wx=w}});const share=tot>0?wx/tot:0;const cost=Dp*share*mkP(r)*.3*.35;if(cost>0){pay(cost);G.fin.inf+=share*.6}})}
+  // embargos espontáneos de la IA contra el jugador (relación pésima y gran suministrador)
+  if(Math.random()<.05){const cand=alive().filter(c=>c.id!==G.player&&c.rel<-60&&!T.embP[c.id]);if(cand.length){const X=pick(cand),o=trWith(G.player,X.id);const best=Object.entries(o.it).filter(([i,v])=>v[1]>0).sort((a,b)=>b[1][1]-a[1][1])[0];if(best&&sd.D[G.player][+best[0]]>0)trAiEmbargo(X.id,+best[0],'por la hostilidad entre ambos gobiernos')}}}
+// ---------- contratos de importación a precio fijo ----------
+function trImpOffer(id,r,prem){const T=trInit(),P=G.C[G.player],X=G.C[id];if(!X||!inPower()||G.over)return;if(G.pc<1){toast('Necesitas 1 PC');return}
+  const sd=EC.sd(),Sx=sd.S[id][r],Dp=Math.max(0,demandOf(P,r)-prodOf(P,r));if(Sx<=.005||Dp<=.005){toast('No hay excedente o no necesitas importarlo');return}
+  if(trAtWar(G.player,id)||X.psanc||X.sanc||(T.embP[id]||[]).includes(r)){toast('Ese país no comercia contigo');return}
+  G.pc-=1;const q=+Math.min(Dp*.6,Sx*.35).toFixed(3),p=+(mkP(r)*(1+prem)).toFixed(2),ch=cl(.7+X.rel/300+prem*2.5+(X.bloc===G.pb?.1:0)-(T.imp.filter(x=>x.c===id).length?.15:0),.05,.95);
+  if(Math.random()<ch){T.imp.push({c:id,r,q,p,t:8,t0:8});G.pbonus[r]+=q;X.rel=cl(X.rel+3,-100,100);EC._tr={};log(`🤝 ${nm(id)} venderá ${num(q,2)} u./trim. de ${trRN(r)} a ${nm(G.player)} a ${num(p,2)} fijo durante 8 trimestres.`);toast(`🤝 Contrato de ${esc(trRN(r))} con <b>${esc(nm(id))}</b>`)}
+  else{log(`${nm(id)} rechaza vender ${trRN(r)} a ${num(p,2)}${prem<0?' (precio demasiado bajo)':''}.`);toast(`✖ ${esc(nm(id))} rechaza el contrato`)}save();renderAll()}
+function trImpCancel(k){const T=trInit(),x=T.imp[k];if(!x)return;const X=G.C[x.c];G.pbonus[x.r]=Math.max(0,G.pbonus[x.r]-x.q);if(X)X.rel=cl(X.rel-10,-100,100);T.imp.splice(k,1);EC._tr={};log(`${nm(G.player)} rompe el contrato de ${trRN(x.r)} con ${nm(x.c)}.`);save();renderAll()}
+function trImpTurn(){const T=trInit(),P=G.C[G.player];let cost=0;T.imp.forEach(x=>{const X=G.C[x.c];if(!X||!OWN[x.c]?.length||trAtWar(G.player,x.c)||(T.embP[x.c]||[]).includes(x.r)){x.t=0;return}cost+=x.q*x.p*.3;X.gdp+=x.q*x.p*.3*.1;x.t--;if(x.t%4===0&&x.t>0)X.rel=cl(X.rel+1,-100,100)});
+  if(cost>0)pay(cost);T.cost=cost;T.imp=T.imp.filter(x=>{if(x.t<=0){G.pbonus[x.r]=Math.max(0,G.pbonus[x.r]-x.q);log(`Termina el contrato de importación de ${trRN(x.r)} con ${nm(x.c)}.`);return false}return true})}
+// ---------- UI: pestañas Red comercial y Contratos en el Mercado internacional ----------
+const TR_TABS=[['raw','Materias'],['man','Manufacturas'],['exp','Exportar'],['red','Red comercial'],['ctr','Contratos'],['inv','Inversión'],['cry','Cripto']];
+function trRedTab(){const P=G.C[G.player],T=trInit(),l=ecTrade(G.player),ex=l.reduce((s,o)=>s+o.exp,0),im=l.reduce((s,o)=>s+o.imp,0);
+  let h=`<div class="kpi" style="grid-template-columns:repeat(4,1fr)"><div><b class="pos">+${fmt(ex)}</b><small>Exportaciones / trim.</small></div><div><b class="neg">−${fmt(im)}</b><small>Importaciones / trim.</small></div><div><b class="${ex-im>=0?'pos':'neg'}">${ex-im>=0?'+':'−'}${fmt(Math.abs(ex-im))}</b><small>Saldo comercial</small></div><div><b>${num((ex+im)*4/Math.max(1,P.gdp)*100,0)}%</b><small>Comercio / PIB (año)</small></div></div>`;
+  h+=`<div class="sec"><h3>Principales socios <small>balanza por país · mil M$ por trimestre</small></h3><div class="ledw"><table class="led"><thead><tr><th>#</th><th>País</th><th>Exportas</th><th>Importas</th><th>Saldo</th><th>Productos</th></tr></thead><tbody>${l.slice(0,15).map((o,i)=>`<tr data-sel="${o.id}"><td>${i+1}</td><td class="ln">${fl(o.id)} ${esc(nm(o.id))}${T.emb[o.id]?' <span class="chip neg">embargo</span>':''}${T.embP[o.id]?' <span class="chip neg">te embarga</span>':''}</td><td class="pos">${fmt(o.exp)}</td><td class="neg">${fmt(o.imp)}</td><td class="${o.exp-o.imp>=0?'pos':'neg'}">${o.exp-o.imp>=0?'+':'−'}${fmt(Math.abs(o.exp-o.imp))}</td><td><small>${esc(trItems(o,3))||'manufacturas y servicios'}</small></td></tr>`).join('')}</tbody></table></div></div>`;
+  const embs=Object.entries(T.emb),embp=Object.entries(T.embP);
+  h+=`<div class="sec"><h3>Embargos <small>${embs.length} tuyos · ${embp.length} contra ti</small></h3>${embs.map(([id,rs])=>`<div class="co"><div style="flex:1"><b>${fl(id)} ${esc(nm(id))}</b><small>no le vendes ${rs.map(trRN).join(', ')}${(T.fx&&T.fx[id])?` · le cuesta ${num(T.fx[id].reduce((s,x)=>s+x[1],0)*100,2)}% del PIB al trimestre`:''}</small></div>${rs.map(r=>`<button class="btn" data-trem="${id}:${r}" ${inPower()?'':'disabled'}>Levantar ${esc(trRN(r))}</button>`).join('')}</div>`).join('')}${embp.map(([id,rs])=>`<div class="co"><div style="flex:1"><b class="neg">${fl(id)} ${esc(nm(id))} te embarga</b><small>no te vende ${rs.map(trRN).join(', ')}: reorientas importaciones con sobrecoste; se levanta si la relación mejora</small></div></div>`).join('')}${!embs.length&&!embp.length?'<p class="empty">Sin embargos. Puedes decretarlos por producto desde la tarjeta de un país (2 PC): el embargado pierde suministro y tú, ingresos.</p>':''}</div>
+  <p class="note">La red comercial se calcula con un modelo de gravedad (tamaño, distancia, bloque, UE/Mercosur/ASEAN/OMC, acuerdos y sanciones) más los flujos de materias primas de excedentarios a deficitarios y tus contratos. Las guerras cortan el comercio entre los contendientes.</p>`;return h}
+function trCtrTab(){const P=G.C[G.player],T=trInit(),e=econ(),sd=EC.sd();
+  let h=`<div class="kpi" style="grid-template-columns:repeat(3,1fr)"><div><b>${T.imp.length}</b><small>Contratos de importación</small></div><div><b class="neg">−${fmt(T.cost||T.imp.reduce((s,x)=>s+x.q*x.p*.3,0))}</b><small>Pagas / trim. (precio fijo)</small></div><div><b>${(G.exp?.c||[]).length}</b><small>Contratos de exportación</small></div></div>`;
+  h+=`<div class="sec"><h3>Importación a precio fijo <small>en vigor</small></h3>${T.imp.map((x,k)=>{const mk=mkP(x.r);return`<div class="row"><span>${fl(x.c)} ${esc(nm(x.c))} · ${esc(RES[x.r][1])} ${num(x.q,2)} u. a <b>${num(x.p,2)}</b> <small class="${mk>x.p?'pos':'neg'}">(mercado ${num(mk,2)})</small></span><span><span class="note">${x.t} trim.</span> <button class="lnk" data-trimc="${k}" title="Romper contrato">Romper</button></span></div>`}).join('')||'<p class="empty">Sin contratos de importación. Te protegen de las subidas de precio (shocks, OPEP+, guerras): pagas el precio pactado aunque el mercado se dispare.</p>'}</div>`;
+  const needs=e.res.filter(x=>x.bal<-.005);
+  h+=`<div class="sec"><h3>Buscar proveedor <small>contrato de 8 trimestres · 1 PC</small></h3>${needs.map(x=>{const i=x.i,cov=T.imp.filter(y=>y.r===i).reduce((s,y)=>s+y.q,0);const sellers=alive().filter(c=>c.id!==G.player&&sd.S[c.id][i]>.01&&!trAtWar(G.player,c.id)&&!c.psanc&&!c.sanc&&!(T.embP[c.id]||[]).includes(i)).sort((a,b)=>sd.S[b.id][i]*EC.prox(G.player,b.id)-sd.S[a.id][i]*EC.prox(G.player,a.id)).slice(0,4);
+    return`<div class="mrow"><div class="mh"><span class="rci" style="--c:${RES[i][2]};width:28px;height:28px">${ic(RES[i][0])}</span><b>${esc(RES[i][1])}</b><span class="note" style="margin-left:auto">déficit ${num(-x.bal,2)} u. · contratado ${num(cov,2)} · mercado ${num(mkP(i),2)}</span></div><div class="mb">${sellers.map(c=>`<span class="buy">${fl(c.id)} ${esc(nm(c.id))} <small class="note">rel. ${Math.round(c.rel)}</small><button class="btn" data-trimp="${c.id}:${i}:0" ${inPower()&&G.pc>=1?'':'disabled'}>a precio</button><button class="btn" data-trimp="${c.id}:${i}:-0.08" ${inPower()&&G.pc>=1?'':'disabled'}>−8%</button></span>`).join('')||'<span class="note">Nadie puede venderlo ahora.</span>'}</div></div>`}).join('')||'<p class="empty">No importas nada: produces todo lo que consumes.</p>'}</div>
+  <p class="note">Cantidad: hasta el 60 % de tu déficit y el 35 % del excedente del vendedor. El precio queda fijo 8 trimestres; pedir un 8 % de descuento reduce la probabilidad de que acepten. Los contratos de exportación están en la pestaña Exportar.</p>`;return h}
+const marketPanel0=marketPanel;
+marketPanel=function(){const s=sub.mkt||'raw';if(s==='red'||s==='ctr'){mkInit();const M=G.mk;return head('Mercado internacional',`Saldo comercial de materias primas: <span class="${M.tb>=0?'pos':'neg'}">${M.tb>=0?'+':''}${fmt(M.tb)} $</span> por trimestre · reservas ${fmt(G.fin.res)} $`,subs('mkt',TR_TABS))+'<div class="pb">'+(s==='red'?trRedTab():trCtrTab())+'</div>'}
+  return marketPanel0().replace('<button data-sub="mkt:inv"',`<button data-sub="mkt:red" class="">Red comercial</button><button data-sub="mkt:ctr" class="">Contratos</button><button data-sub="mkt:inv"`)};
+// tarjeta de país: comercio exterior y embargos
+MODS.card.push(id=>{const c=G.C[id];if(!c||!OWN[id]?.length)return'';const T=trInit(),top=trTop(id,4),me=id===G.player;if(!top.length)return'';
+  let h=`<div class="sec"><h3>Comercio exterior <small>socios principales · mil M$ / trim.</small></h3>${top.map(o=>`<div class="row"><span>${fl(o.id)} ${esc(nm(o.id))} <small class="note">${esc(trItems(o,2))}</small></span><span><span class="pos">▲${fmt(o.exp)}</span> <span class="neg">▼${fmt(o.imp)}</span></span></div>`).join('')}`;
+  if(!me){const w=trWith(G.player,id),bal=w.exp-w.imp;h+=`<div class="card" style="margin-top:6px"><div class="row"><span>Con ${esc(nm(G.player))}</span><span>exportas ${fmt(w.exp)} · importas ${fmt(w.imp)} · saldo <b class="${bal>=0?'pos':'neg'}">${bal>=0?'+':'−'}${fmt(Math.abs(bal))}</b></span></div>${T.emb[id]?`<div class="row"><span class="neg">🚫 Embargo tuyo</span><span>${T.emb[id].map(trRN).join(', ')}</span></div>`:''}${T.embP[id]?`<div class="row"><span class="neg">🚫 Te embarga</span><span>${T.embP[id].map(trRN).join(', ')}</span></div>`:''}</div>`;
+    if(inPower()&&!G.over){const sold=Object.entries(w.it).filter(([i,v])=>v[0]>0.02).sort((a,b)=>b[1][0]-a[1][0]).slice(0,2).map(([i])=>+i);const cur=T.emb[id]||[];const opts=[...new Set([...cur,...sold])];if(opts.length)h+=`<div class="chips" style="margin-top:6px">${opts.map(r=>`<button class="chip ${cur.includes(r)?'neg':''}" data-trem="${id}:${r}" title="${cur.includes(r)?'Levantar el embargo':'Embargo selectivo (2 PC): deja de venderle este producto'}">${cur.includes(r)?'Levantar embargo de ':'🚫 Embargar '}${esc(trRN(r))}</button>`).join('')}</div>`}}
+  return h+'</div>'});
+MODS.cardClick.push(e=>{const b=e.target.closest('[data-trem]');if(b){const[id,r]=b.dataset.trem.split(':');trEmbargo(id,+r);return true}return false});
+MODS.panelClick.push((b,e)=>{const d=b.dataset;if(d.trem){const[id,r]=d.trem.split(':');trEmbargo(id,+r);return true}if(d.trimp){const[id,r,p]=d.trimp.split(':');trImpOffer(id,+r,+p);return true}if(d.trimc){trImpCancel(+d.trimc);return true}return false});
+
 // ===================== REGISTRO =====================
-MODS.init.push(()=>{wcInit();ecFixData();alive().forEach(c=>{mxInit(c);csInit(c)});EC._wpc=null;bzInit();if(!sub.bolsa)sub.bolsa='idx';if(!sub.censo)sub.censo='mi';
+MODS.init.push(()=>{wcInit();ecFixData();trInit();EC._tr={};EC._dc=null;alive().forEach(c=>{mxInit(c);csInit(c)});EC._wpc=null;bzInit();if(!sub.bolsa)sub.bolsa='idx';if(!sub.censo)sub.censo='mi';
   // partidas antiguas: un lg exagerado no debe arrastrar el modelo
   alive().forEach(c=>{if(c.lg!=null&&Math.abs(c.lg)>9)c.lg=mxOf(c).g});rtMount()});
-MODS.turn.push(()=>{const t0=performance.now();EC._wpc=null;EC.csAll();bzTurn();ecFxTurn();
+MODS.turn.push(()=>{const t0=performance.now();EC._wpc=null;EC._tr={};EC.csAll();bzTurn();ecFxTurn();trImpTurn();trEmbTurn();
   // shocks mundiales sobre el mercado de materias primas (petróleo, gas, minerales, alimentos)
   {const W=wcInit(),M=G.mk;if(M){const ko=W.oil/(M._oilp||1),kc=W.comm/(M._commp||1);M.p[0]=+cl(M.p[0]*ko,resBase(0)*.3,resBase(0)*5).toFixed(3);M.p[1]=+cl(M.p[1]*(1+(ko-1)*.6),resBase(1)*.3,resBase(1)*5).toFixed(3);[3,4,2].forEach(i=>{if(M.p[i]!=null)M.p[i]=+cl(M.p[i]*(1+(kc-1)*(i===2?.5:1)),resBase(i)*.3,resBase(i)*5).toFixed(3)});M._oilp=W.oil;M._commp=W.comm;M.h.forEach((h,i)=>{if(h.length)h[h.length-1]=M.p[i]})}}
   // series macro del jugador
-  const P=G.C[G.player],m=mxOf(P);m.h.push([G.turn,Math.round(P.gdp),+econ().g.toFixed(2),+m.inf.toFixed(2),+m.un.toFixed(2),+P.debt.toFixed(1)]);if(m.h.length>80)m.h.shift();
+  const P=G.C[G.player],m=mxOf(P);m.h.push([G.turn,Math.round(P.gdp),+econ().g.toFixed(2),+m.inf.toFixed(2),+m.un.toFixed(2),+P.debt.toFixed(1),G.ex[G.player]?Math.round(G.ex[G.player].v):0,Math.round(G.bolsa.w.v)]);if(m.h.length>80)m.h.shift();
   // población → ejército: la reserva de reclutas sigue a la población activa (el motor base lo recalcula con syncMil)
   RT.v={};G._ecms=Math.round(performance.now()-t0)});
 MODS.render.push(()=>{if(G&&G.bolsa)bzSyncMine();rtMount();rtTick()});
@@ -10136,6 +10241,7 @@ function wmSupply(w,side,f){// suministro de un bando en un frente: distancia a 
   return cl(s,.25,1.2)}
 
 // ---------- 2. Combate por frentes ----------
+function wmCent(l){if(!l||!l.length)return null;let x=0,y=0;l.forEach(i=>{x+=PROV[i].x;y+=PROV[i].y});return[Math.round(x/l.length*10)/10,Math.round(y/l.length*10)/10]}
 function wmTerrain(f,atkSide){// factor defensivo del terreno que debe cruzar el atacante
   const tgt=atkSide==='a'?f.pd:f.pa;if(!tgt.length)return{m:1,txt:''};let rg=0,h=0,riv=0,win=0;tgt.forEach(i=>{rg+=PROV[i].rg||0;h+=PROV[i].h||0;if(WM_RIV&&WM_RIV.has(i))riv++;win+=wmWinter(i)});
   const n=tgt.length;rg/=n;h/=n;riv/=n;win/=n;let m=1+rg*.14+(h>80?.12:h>40?.06:0)+riv*.1;const parts=[RGN[Math.round(rg)]];if(riv>.4)parts.push('ríos');if(win>.3)parts.push(win>.7?'invierno duro':'frío');return{m,win,txt:parts.join(' · ')}}
@@ -10212,7 +10318,7 @@ frontBattles=function(w,A,D){const fr=computeFronts(w);const ws=wmW(w);ws.occN_a
     f.win=win;f.cap=cap.length;f.r=r;f.ord=ord;f.gi=gi;f.hist=((prev&&prev.hist)||0)+1;f.k_a=kA;f.k_d=kD;f.sup={a:supA,d:supD};f.ter=tA.txt||tD.txt;f.win_=Math.max(winA,winD);f.sg=sieges;f.air=ws.air;
     if(g&&win===me&&cap.length){g.xp=(g.xp||0)+cap.length;if(g.xp>=6&&g.sk<5){g.sk++;g.xp=0;log(`El general ${g.n} asciende a nivel ${g.sk}.`)}}
     cap.forEach(i=>caps.push([i,win]))});
-  w.fr=fr.map(f=>({k:f.k,n:f.n,len:f.len,amph:f.amph,win:f.win,cap:f.cap,r:f.r,ord:f.ord,gi:f.gi,hist:f.hist,pa:f.pa.length,pd:f.pd.length,ps:[...f.pa,...f.pd],rg:Math.round(f.pd.concat(f.pa).reduce((s,i)=>s+(PROV[i].rg||0),0)/Math.max(1,f.pd.length+f.pa.length)),ka:f.k_a,kd:f.k_d,sup:f.sup,ter:f.ter,win_:f.win_,sg:f.sg,air:f.air}));
+  w.fr=fr.map(f=>({k:f.k,n:f.n,len:f.len,amph:f.amph,win:f.win,cap:f.cap,r:f.r,ord:f.ord,gi:f.gi,hist:f.hist,pa:f.pa.length,pd:f.pd.length,ps:[...f.pa,...f.pd],rg:Math.round(f.pd.concat(f.pa).reduce((s,i)=>s+(PROV[i].rg||0),0)/Math.max(1,f.pd.length+f.pa.length)),ka:f.k_a,kd:f.k_d,sup:f.sup,ter:f.ter,win_:f.win_,sg:f.sg,air:f.air,ca:wmCent(f.pa),cd:wmCent(f.pd)}));
   {const ks=new Set(w.fr.map(f=>f.k));for(const k in w.ord)if(!ks.has(k))delete w.ord[k];for(const k in w.gen)if(!ks.has(k))delete w.gen[k];for(const k in ws.sg)if(!G.pv[k]||G.pv[k].oc)delete ws.sg[k]}
   ws.turnCas=tc;
   w.occ=[];w.occd=[];G.pv.forEach((p,i)=>{if(p.oc&&w.d.includes(p.o)&&w.a.includes(p.oc))w.occ.push(i);if(p.oc&&w.a.includes(p.o)&&w.d.includes(p.oc))w.occd.push(i)});
@@ -10220,7 +10326,7 @@ frontBattles=function(w,A,D){const fr=computeFronts(w);const ws=wmW(w);ws.occN_a
     if(wonC.length)log(`Frente: tus tropas toman ${wonC.slice(0,3).map(([i])=>PROV[i].n).join(', ')}${wonC.length>3?` y ${wonC.length-3} más`:''}.`);
     if(lostC.length)log(`Frente: el enemigo ocupa ${lostC.slice(0,3).map(([i])=>PROV[i].n).join(', ')}${lostC.length>3?` y ${lostC.length-3} más`:''}.`)}};
 // bajas: aplica muertos/heridos y material perdido a cada bando de forma coherente con el tamaño del ejército
-function wmApplyCas(w){const ws=wmW(w),tc=ws.turnCas||{a:0,d:0};
+function wmApplyCas(w){const ws=wmW(w),tc=ws.turnCas||{a:0,d:0};(ws.casH=ws.casH||[]).push([G.turn,tc.a|0,tc.d|0,(w.fr||[]).reduce((s,f)=>s+(f.win==='a'?f.cap:f.win==='d'?-f.cap:0),0)]);if(ws.casH.length>40)ws.casH.shift();
   [['a',w.a,tc.a],['d',w.d,tc.d]].forEach(([sd,ids,k])=>{if(!ids.length)return;const tr=ids.reduce((s,i)=>s+wmTroops(i),0)||1;
     ids.forEach((id,idx)=>{const c=G.C[id];if(!c)return;const sh=wmTroops(id)*(idx===0?1:.5)/tr,kk=Math.round(k*sh),hh=Math.round(kk*2.6);const cs=ws.cas[id]=ws.cas[id]||{k:0,h:0,m:0};cs.k+=kk;cs.h+=hh;
       const frac=kk/Math.max(1,wmTroops(id));// fracción de pérdida del ejército
@@ -10239,6 +10345,9 @@ function wmApplyCas(w){const ws=wmW(w),tc=ws.turnCas||{a:0,d:0};
 
 // ---------- 3. Turno de guerra, paz e IA ----------
 function wmSideOf(w,id){return w.a.includes(id)?'a':w.d.includes(id)?'d':null}
+// misión de paz de la ONU (cascos azules, G.un.pk) sobre alguno de los beligerantes principales
+function wmFrozenLeft(w){const u=G.un;if(!u||!u.pk)return 0;return Math.max(0,...[w.a[0],w.d[0]].map(id=>(u.pk[id]||0)-G.turn))}
+function wmFrozen(w){return wmFrozenLeft(w)>0}
 function wmScoreFor(w,id){return wmSideOf(w,id)==='a'?w.s:-w.s}
 function wmEnemyOf(w,id){return wmSideOf(w,id)==='a'?w.d:w.a}
 function wmWarName(w){return`${nm(w.a[0])}${w.a.length>1?' y aliados':''} contra ${nm(w.d[0])}${w.d.length>1?' y aliados':''}`}
@@ -10248,6 +10357,9 @@ wars=function(){wmGeo();const m=wm();
     [...w.a,...w.d].forEach(id=>{if(id===G.player)return;const s=wmC(id),sc=wmScoreFor(w,id);if(sc<-20&&s.mob<1&&w.t>=2){s.mob=1;if(G.C[id].stab>35&&sc<-45&&w.t>=5)s.mob=2}});
     const A=sideStr(w.a,w),D=sideStr(w.d,w);
     if(!A||!D){endWar(w,A?'a':'d');return}
+    if(wmFrozen(w)){// cascos azules de la ONU: el frente queda congelado (sin avances ni bajas) mientras dure la misión
+      ws.turnCas={a:0,d:0};w.fr=(w.fr||[]).map(f=>Object.assign({},f,{win:'=',cap:0,ka:0,kd:0}));w.t++;w.last=[A,D];(ws.casH=ws.casH||[]).push([G.turn,0,0]);if(ws.casH.length>40)ws.casH.shift();
+      if(wmSideOf(w,G.player)&&G.turn%2===0)log(`Cascos azules: el frente con ${nm(wmEnemyOf(w,G.player)[0])} sigue congelado (${wmFrozenLeft(w)} trim.).`);return}
     wmAirSea(w);
     const far=w.a[0]===G.player?0:Math.min(1,dist(w.a[0],w.d[0])/350),Ae=A*(1-far*.25)*(1+(ws.aid.a||0))*(1+ws.off*.2),De=D*(1+(ws.aid.d||0));
     const szf=(v,at)=>cl(Math.sqrt((OWN[v]||[]).length/6),1,2.6)*(landBorder(at,v)?1:1.8);
@@ -10322,6 +10434,12 @@ function wmNegSend(){const n=wm().neg;if(!n)return;const w=n.w,en=n.en,E=G.C[en]
     else toast(`${esc(nm(en))} rechaza la propuesta: pide menos`);save();renderAll()}}
 // ---- alianzas, garantías y llamada a aliados ----
 function wmAllyOf(id){return wm().ally[id]}
+// alianzas colectivas del módulo Mundo (OTAN / OTSC): ambos países en la misma, o el país en alguna
+const WM_ORGS=['otan','otsc'];
+function wmOrgShared(a,b){if(typeof orgIs!=='function'||!G.org)return false;try{return WM_ORGS.some(o=>orgIs(o,a)&&orgIs(o,b))}catch(e){return false}}
+function wmOrgAny(id){if(typeof orgIs!=='function'||!G.org)return false;try{return WM_ORGS.some(o=>orgIs(o,id))}catch(e){return false}}
+// el país está protegido por una alianza colectiva frente a este atacante (atacarlo activa la defensa colectiva)
+function wmOrgShield(att,def){if(typeof orgIs!=='function'||!G.org)return false;try{return WM_ORGS.some(o=>orgIs(o,def)&&!orgIs(o,att))}catch(e){return false}}
 const _wm_declareWar=declareWar;declareWar=function(att,def){if(att===def)return;if(wmArmist(att,def)){if(att===G.player)toast('Hay un armisticio vigente con ese país');return}
   const before=G.wars.length;_wm_declareWar(att,def);const w=G.wars[G.wars.length-1];if(G.wars.length===before||!w||w.a[0]!==att)return;
   const m=wm();wmW(w);m.hist.unshift({d:dateStr(),t:`${nm(att)} declara la guerra a ${nm(def)}`});
@@ -10331,7 +10449,9 @@ const _wm_declareWar=declareWar;declareWar=function(att,def){if(att===def)return
   if(def===G.player){Object.keys(m.ally).forEach(id=>{const c=G.C[id];if(!c||!OWN[id]?.length||w.a.includes(id)||w.d.includes(id))return;const p=cl(.35+c.rel/150+(c.bloc===G.pb?.2:0)-(power(c)<power(G.C[att])*.3?.25:0),.1,.95);
       if(Math.random()<p){w.d.push(id);c.rel=cl(c.rel+8,-100,100);log(`${nm(id)} honra la alianza y entra en guerra contra ${nm(att)}.`)}else{log(`${nm(id)} no acude en tu ayuda: la alianza se tambalea.`);c.rel-=10;delete m.ally[id]}})}
   // garantías y alianzas del jugador con el defensor IA
-  if(def!==G.player&&att!==G.player&&(m.guar[def]||(m.ally[def]&&m.ally[def].t))){const D=G.C[def],A=G.C[att];
+  // si el módulo Mundo va a invocar el art. 5 / art. 4 (jugador y defensor en la misma alianza), él gestiona la llamada: no se pregunta dos veces
+  const orgCovers=wmOrgShared(G.player,def)&&!wmOrgAny(att);
+  if(def!==G.player&&att!==G.player&&!orgCovers&&(m.guar[def]||(m.ally[def]&&m.ally[def].t))){const D=G.C[def],A=G.C[att];
     modal('Diplomacia',`${nm(att)} ataca a ${nm(def)}`,{html:`<p>${esc(nm(def))}, a quien ${m.guar[def]?'garantizas su independencia':'te une una alianza'}, pide que cumplas tu compromiso.</p><p class="note">Fuerza de ${esc(nm(att))}: ${Math.round(power(A))} · de ${esc(nm(def))}: ${Math.round(power(D))}</p>`},
       [['Cumplir y entrar en guerra','Entras del lado de '+nm(def),()=>{if(G.wars.includes(w)){w.d.push(G.player);G.army.dep[w.id]=100;A.rel=-100;A.trade=false;A.nap=false;D.rel=cl(D.rel+20,-100,100);G.igm.mil+=2;log(`${nm(G.player)} entra en guerra junto a ${nm(def)}.`)}}],
        ['Enviar armamento','Apoyo sin entrar en guerra · rel. −15 con '+nm(def),()=>{wmW(w).aid.d=(wmW(w).aid.d||0)+.15;D.rel=cl(D.rel-15,-100,100);P_().debt+=.4;log(`${nm(G.player)} envía armamento a ${nm(def)} pero no entra en guerra.`)}],
@@ -10364,7 +10484,7 @@ aiWars=function(){const m=wm();
   // guerras entre IAs con motivos: rivales históricos, bloques enfrentados, vecinos débiles e inestables; nunca con armisticio ni pacto
   if(Math.random()<(G.wars.length>=3?.03:G.wars.length>=2?.06:G.wars.length?.1:.2)){const cs=alive().filter(c=>c.id!==G.player&&!atWar(c.id).length&&c.mil>4&&!wmC(c.id).demil);
     for(let i=0;i<14;i++){const a=pick(cs);if(!a)break;const s=wmC(a.id);const motive=(a.gov==='A'?1:0)+(a.stab<40?.8:0)+(a.mil>40?.5:0)+(s.rearm>3?.5:0)-(s.exh>30?1:0);if(motive<1&&Math.random()<.85)continue;
-      const tg=cs.filter(b=>b!==a&&!(a.bloc===b.bloc&&a.bloc!=='N')&&!['USA','CHN','RUS'].includes(b.id)&&(landBorder(a.id,b.id)||dist(a.id,b.id)<22)&&power(a)>power(b)*1.15&&!(a.nap&&b.nap)&&!wmArmist(a.id,b.id)&&!m.guar[b.id]&&!(m.ally[b.id]&&a.rel>-20));
+      const tg=cs.filter(b=>b!==a&&!(a.bloc===b.bloc&&a.bloc!=='N')&&!['USA','CHN','RUS'].includes(b.id)&&(landBorder(a.id,b.id)||dist(a.id,b.id)<22)&&power(a)>power(b)*1.15&&!(a.nap&&b.nap)&&!wmArmist(a.id,b.id)&&!m.guar[b.id]&&!(m.ally[b.id]&&a.rel>-20)&&!(wmOrgShield(a.id,b.id)&&!HOSTILE.some(([x,y])=>(x===a.id&&y===b.id)||(x===b.id&&y===a.id))));
       if(!tg.length)continue;
       // puntuación: rival histórico > bloque enemigo > vecino débil; evita objetivos con aliados fuertes
       const sc=b=>(HOSTILE.some(([x,y])=>(x===a.id&&y===b.id)||(x===b.id&&y===a.id))?3:0)+(b.bloc!==a.bloc&&b.bloc!=='N'?1:0)+(b.stab<40?.8:0)+(power(a)/power(b)>2?1:0)-(BL[b.bloc]?.lead&&b.bloc!=='N'&&power(G.C[BL[b.bloc].lead])>power(a)*2?1.5:0)+R(0,.8);
@@ -10372,14 +10492,21 @@ aiWars=function(){const m=wm();
   if(has('nuc'))return;
   const P=G.C[G.player];
   alive().forEach(c=>{if(c.id===G.player||enemyOfPlayer(c.id)||c.nap||wmArmist(c.id,G.player)||wmC(c.id).demil)return;const t=m.tens[c.id]||0;
-    if(t>=90&&c.rel<-50&&power(c)>power(P)*.9&&dist(c.id,G.player)<130&&Math.random()<.08){declareWar(c.id,G.player);event(warEvent(c.id))}})};
+    const shield=wmOrgShield(c.id,G.player);if(shield&&!(HOSTILE.some(([x,y])=>(x===c.id&&y===G.player)||(x===G.player&&y===c.id))&&power(c)>power(P)*1.5))return;
+    if(t>=90&&c.rel<-50&&power(c)>power(P)*.9&&dist(c.id,G.player)<130&&Math.random()<.08){const n0=G.wars.length;declareWar(c.id,G.player);if(G.wars.length>n0)event(warEvent(c.id))}})};
 // ayuda de la IA a sus aliados en guerra (líder de bloque envía material)
 function wmAIAid(){G.wars.forEach(w=>{const ws=wmW(w);['a','d'].forEach(sd=>{const ids=sd==='a'?w.a:w.d,main=G.C[ids[0]];if(!main||ids[0]===G.player)return;const lead=BL[main.bloc]?.lead;if(lead&&lead!==ids[0]&&!ids.includes(lead)&&!(sd==='a'?w.d:w.a).includes(lead)&&OWN[lead]?.length&&Math.random()<.5){ws.aid[sd]=(ws.aid[sd]||0)+.06;if(ids.includes(G.player)||(sd==='a'?w.d:w.a).includes(G.player))if(G.turn%3===0)log(`${nm(lead)} envía armamento a ${nm(ids[0])}.`)}})})}
 
 // ---------- 4. Economía de guerra: movilización, producción, compras, cola ----------
-function wmProd(){// capacidad industrial militar: complejos de armamento, munición, astilleros, aeroespacial, acerías, drones, robots
+// ¿está cargado el módulo Industria? (gestiona fábricas, capacidad y proveedores de los pedidos)
+const wmIx=()=>!!(G&&G.ix&&typeof ixFactories==='function');
+function wmProd(){// capacidad industrial militar: si existe el módulo Industria se usa su recuento de fábricas (sin duplicar)
+  if(wmIx()){try{return['L','A','S','T'].reduce((s,d)=>s+ixFactories(d),0)}catch(e){}}
   const n=blds('arms')*2+blds('muni')+blds('astil')+blds('aero')*2+blds('acer')*.5+blds('dron')+blds('robf')*.5+blds('auto')*.5;return Math.round(n*2)/2}
-function wmProdMult(){return 1-cl(wmProd()*.03,0,.25)}
+function wmProdMult(){return wmIx()?1:1-cl(wmProd()*.03,0,.25)}
+const wmNac=q=>!q.src||q.src==='nac'||q.src==='prop';// pedido de fabricación nacional (compatibilidad con Industria: 'nac')
+// embargo de armas de la ONU (resolución «armas») sobre un país
+function wmEmbargo(id){const u=G.un;return!!(u&&u.emb&&u.emb[id]>G.turn)}
 function wmMobSet(l){const m=wm(),P=G.C[G.player];if(l===m.mob)return;if(G.pc<2){toast('Necesitas 2 PC');return}G.pc-=2;
   if(l>m.mob){const add=l===1?.12:.25;G.army.u.inf=(G.army.u.inf||0)*(1+add)+1;G.appr=cl(G.appr-(l===1?4:9),0,100);P.stab=cl(P.stab-(l===1?1:4),0,100);log(l===1?'Movilización parcial: se llama a los reservistas.':'¡Movilización general! Toda la economía se vuelca en la guerra.')}
   else{log(l===0?'Desmovilización: los reservistas vuelven a casa.':'Se reduce la movilización a parcial.');G.appr=cl(G.appr+3,0,100)}
@@ -10391,13 +10518,15 @@ const _wm_recruit=recruit;recruit=function(k,n){if(G.over||!UNITS[k])return;if(U
   const cost=unitCost(k)*n*wmProdMult(),P=G.C[G.player];if(G.fin.res<cost&&P.debt>160){toast('Sin reservas y deuda excesiva: no puedes financiar el encargo');return}
   const t=Math.max(1,UNITS[k].t-(wmProd()>=2&&UNITS[k].k==='L'?1:0)-(wmProd()>=4?1:0));
   if(wm().demil){toast('Tratado de desmilitarización vigente: no puedes encargar unidades');return}
-  pay(cost);G.army.q.push({k,n,t,t0:t,c:cost,src:'prop'});log(`Se encargan ${n} ${UNITS[k].n.toLowerCase()} (${num(cost,0)} mil M$, ${t} trim.).`);save();renderAll()};
-function wmCancelQ(i){const q=G.army.q[i];if(!q)return;const ref=(q.c||q.cost||unitCost(q.k)*q.n)*(q.t>=(q.t0||q.t)?.9:.6);G.army.q.splice(i,1);recv(ref);log(`Cancelado el encargo de ${q.n} ${UNITS[q.k].n.toLowerCase()}: se recuperan ${num(ref,0)} mil M$.`);save();renderAll()}
+  pay(cost);G.army.q.push({k,n,t,t0:t,c:cost,cost,src:'nac'});log(`Se encargan ${n} ${UNITS[k].n.toLowerCase()} (${num(cost,0)} mil M$, ${t} trim.).`);save();renderAll()};
+function wmCancelQ(i){const q=G.army.q[i];if(!q)return;const ref=(q.cost||q.c||unitCost(q.k)*q.n)*(q.t>=(q.t0||q.t)?.9:.6);G.army.q.splice(i,1);recv(ref);log(`Cancelado el encargo de ${q.n} ${UNITS[q.k].n.toLowerCase()}: se recuperan ${num(ref,0)} mil M$.`);save();renderAll()}
 // mercado internacional de armamento
-function wmSellers(){const P=G.C[G.player],m=wm();return alive().filter(c=>c.id!==G.player&&c.mil>=30&&!enemyOfPlayer(c.id)&&!c.psanc&&!c.sanc&&(c.rel>=20||c.bloc===G.pb)&&!(m.tens[c.id]>60)).map(c=>{const prem=c.bloc===G.pb?1.1:c.rel>=60?1.2:1.35;const units=WM_UNITS_SALE.filter(k=>!(k==='drn'&&c.mil<50)&&!(k==='sub'&&c.mil<45)&&!(UNITS[k].req&&!has(UNITS[k].req)));return{c,prem,units}}).sort((x,y)=>x.prem-y.prem||y.c.mil-x.c.mil)}
+function wmSellers(){const P=G.C[G.player],m=wm();if(wmEmbargo(G.player))return[];const ix=wmIx();
+  return alive().filter(c=>c.id!==G.player&&c.mil>=30&&!enemyOfPlayer(c.id)&&!c.psanc&&!c.sanc&&!wmEmbargo(c.id)&&(c.rel>=20||c.bloc===G.pb)&&!(m.tens[c.id]>60)&&!(ix&&c.bloc!==G.pb&&c.bloc!=='N'&&G.pb!=='N'&&c.rel<35)).map(c=>{const prem=(c.bloc===G.pb?1.1:c.rel>=60?1.2:1.35)*(ix?1.15:1);// compra urgente: sobreprecio mayor si Industria gestiona los pedidos normales
+    const units=WM_UNITS_SALE.filter(k=>!(k==='drn'&&c.mil<50)&&!(k==='sub'&&c.mil<45)&&!(UNITS[k].req&&!has(UNITS[k].req)));return{c,prem,units}}).sort((x,y)=>x.prem-y.prem||y.c.mil-x.c.mil)}
 function wmBuy(sid,k,n){const s=wmSellers().find(x=>x.c.id===sid);if(!s||!s.units.includes(k)){toast('Ese país no vende esa unidad');return}if(wm().demil){toast('Tratado de desmilitarización vigente');return}
   const cost=unitCost(k)*n*s.prem;if(G.fin.res<cost&&G.C[G.player].debt>160){toast('Sin fondos');return}pay(cost);s.c.gdp+=cost*.3;s.c.rel=cl(s.c.rel+3,-100,100);
-  G.army.q.push({k,n,t:1,t0:1,c:cost,src:sid});alive().forEach(c=>{if(enemyOfPlayer(c.id))c.rel=cl(c.rel-3,-100,100)});log(`Compra de ${n} ${UNITS[k].n.toLowerCase()} a ${nm(sid)} por ${num(cost,0)} mil M$ (entrega en 1 trimestre).`);save();renderAll()}
+  G.army.q.push({k,n,t:1,t0:1,c:cost,cost,src:sid});alive().forEach(c=>{if(enemyOfPlayer(c.id))c.rel=cl(c.rel-3,-100,100)});log(`Compra urgente de ${n} ${UNITS[k].n.toLowerCase()} a ${nm(sid)} por ${num(cost,0)} mil M$ (entrega en 1 trimestre).`);save();renderAll()}
 // inteligencia sobre fuerzas extranjeras: estimación con ruido según el nivel
 function wmIntelLvl(id){const net=(spyInit().net||{})[id]||0;const base=net>=60?3:net>=30?2:net>=10?1:0;return Math.max(base,wm().intel[id]||0)}
 function wmEst(id,v,lvl){const n=[.4,.2,.08,0][lvl]||0;if(!n)return Math.round(v);const h=hash(id+'|'+G.turn+'|'+Math.round(v))/9973;return Math.round(v*(1-n+2*n*h))}
@@ -10462,19 +10591,19 @@ function wmPanel(){const m=wm(),s=sub.guerra||(sub.guerra='res'),P=G.C[G.player]
     <div class="sec"><h3>Historial <small>últimos hechos</small></h3>${m.hist.slice(0,10).map(x=>`<div class="row"><span>${esc(x.t)}</span><span class="note">${esc(x.d)}</span></div>`).join('')||'<p class="empty">Nada todavía.</p>'}</div>`}
   if(s==='mar')h+=wmNavalUI();
   if(s==='eco'){const up=upkeep(),pr=wmProd();
-    h+=`<div class="kpi" style="grid-template-columns:repeat(4,1fr)"><div><b>${num(up,1)}</b><small>Mantenimiento (mil M$/trim.)</small></div><div><b>${pr}</b><small>Capacidad industrial militar</small></div><div><b>−${Math.round((1-wmProdMult())*100)}%</b><small>Coste de unidades</small></div><div><b>${G.army.q.length}</b><small>Encargos en curso</small></div></div>
+    h+=`<div class="kpi" style="grid-template-columns:repeat(4,1fr)"><div><b>${num(up,1)}</b><small>Mantenimiento (mil M$/trim.)</small></div><div><b>${pr}</b><small>${wmIx()?'Fábricas de defensa':'Capacidad industrial militar'}</small></div><div><b>${wmIx()?(wmProd()?'propia':'importar'):'−'+Math.round((1-wmProdMult())*100)+'%'}</b><small>${wmIx()?'Producción de armamento':'Coste de unidades'}</small></div><div><b>${G.army.q.length}</b><small>Encargos en curso</small></div></div>
     <div class="sec"><h3>Movilización <small>${['normal','parcial','general'][m.mob]}</small></h3><div class="acts">
      <button class="act" data-wm="mob:0" ${m.mob===0?'disabled':''}><b>Fuerzas profesionales<em>2 PC</em></b><small>Sin coste político ni económico</small></button>
      <button class="act" data-wm="mob:1" ${m.mob===1?'disabled':''}><b>Movilización parcial<em>2 PC</em></b><small>Fuerza +15%, +12% de infantería · aprobación −4 y −0,8/trim. · PIB −0,2%/trim.</small></button>
      <button class="act red" data-wm="mob:2" ${m.mob===2?'disabled':''}><b>Movilización general<em>2 PC</em></b><small>Fuerza +35%, +25% de infantería · aprobación −9 y −2/trim. · PIB −0,6%/trim. · estabilidad baja</small></button></div></div>
     <div class="sec"><h3>Doctrina militar <small>${WM_DOC[m.doc||'man'][0]}</small></h3><div class="acts">${Object.entries(WM_DOC).map(([k,v])=>`<button class="act" data-wm="doc:${k}" ${m.doc===k?'disabled':''}><b>${v[0]}${m.doc===k?'':'<em>1 PC</em>'}</b><small>${v[1]}</small></button>`).join('')}</div>
     <p class="note">Guarnición en territorio ocupado: ${['light','normal','heavy'].map(k=>`<button class="pill ${m.gar===k?'w':''}" data-wm="gar:${k}">${{light:'ligera',normal:'normal',heavy:'pesada'}[k]}</button>`).join(' ')} — una guarnición pesada frena la insurgencia pero resta tropas al frente.</p></div>
-    <div class="sec"><h3>Encargos de armamento <small>cola de producción</small></h3>${G.army.q.length?G.army.q.map((q,i)=>`<div class="row"><span>${q.n} × ${UNITS[q.k].n}${q.src&&q.src!=='prop'?` <small class="note">· compra a ${esc(nm(q.src))}</small>`:''}</span><span style="display:flex;gap:8px;align-items:center"><span class="note">${q.t} trim.</span><span class="wmq">${bar(100*(1-q.t/Math.max(1,q.t0||q.t)),'var(--good)')}</span><button class="btn" data-wm="cq:${i}" title="Cancelar y recuperar parte del coste">✕</button></span></div>`).join(''):'<p class="empty">Ninguna unidad en formación. Encarga unidades en el panel Ejército.</p>'}
-    <p class="note">Las unidades propias tardan lo indicado en el panel Ejército; con ${pr>=2?'tu':'2 puntos de'} capacidad industrial militar las unidades terrestres se entregan un trimestre antes${pr>=4?' y con 4 puntos, dos':''}. Cancelar devuelve el 90% si aún no ha empezado y el 60% después.</p></div>
-    <div class="sec"><h3>Mercado internacional de armas <small>entrega en 1 trimestre</small></h3>${(()=>{const sl=wmSellers();if(!sl.length)return'<p class="empty">Ningún país te vende armamento ahora (hace falta relación ≥ 20 o tu bloque, sin sanciones ni tensión alta).</p>';const cur=m.seller&&sl.find(x=>x.c.id===m.seller)?m.seller:sl[0].c.id,S=sl.find(x=>x.c.id===cur);
+    <div class="sec"><h3>Encargos de armamento <small>cola de producción</small></h3>${G.army.q.length?G.army.q.map((q,i)=>`<div class="row"><span>${q.n} × ${UNITS[q.k].n}${!wmNac(q)?` <small class="note">· compra a ${esc(nm(q.src))}</small>`:''}</span><span style="display:flex;gap:8px;align-items:center"><span class="note">${q.t} trim.</span><span class="wmq">${bar(100*(1-q.t/Math.max(1,q.t0||q.t)),'var(--good)')}</span><button class="btn" data-wm="cq:${i}" title="Cancelar y recuperar parte del coste">✕</button></span></div>`).join(''):'<p class="empty">Ninguna unidad en formación. Encarga unidades en el panel Ejército.</p>'}
+    <p class="note">${wmIx()?`Los pedidos los gestiona tu <b>industria de defensa</b> (panel Ejército): sin fábrica de la rama hay que importar o pagar licencia. Cancelar devuelve parte del coste según lo avanzado.`:`Las unidades propias tardan lo indicado en el panel Ejército; con ${pr>=2?'tu':'2 puntos de'} capacidad industrial militar las unidades terrestres se entregan un trimestre antes${pr>=4?' y con 4 puntos, dos':''}. Cancelar devuelve el 90% si aún no ha empezado y el 60% después.`}</p></div>
+    <div class="sec"><h3>Compra urgente en el mercado internacional <small>entrega en 1 trimestre</small></h3>${(()=>{if(wmEmbargo(G.player))return`<p class="empty">La ONU te ha impuesto un <b>embargo de armas</b> hasta ${dateStr(G.un.emb[G.player])}: nadie te vende armamento.</p>`;const sl=wmSellers();if(!sl.length)return'<p class="empty">Ningún país te vende armamento ahora (hace falta relación ≥ 20 o tu bloque, sin sanciones ni tensión alta).</p>';const cur=m.seller&&sl.find(x=>x.c.id===m.seller)?m.seller:sl[0].c.id,S=sl.find(x=>x.c.id===cur);
       return`<div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px">${sl.slice(0,12).map(x=>`<button class="pill ${x.c.id===cur?'w':''}" data-wm="sel:${x.c.id}">${fl(x.c.id)} ${esc(nm(x.c.id))} ×${num(x.prem,2)}</button>`).join('')}</div>
       ${S.units.map(k=>{const u=UNITS[k],c=unitCost(k)*S.prem;return`<div class="row"><span>${u.n} <small class="note">${u.a}/${u.d} · ${num(c,0)} mil M$</small></span><span><button class="btn" data-wm="buy:${cur}:${k}:1">+1</button> <button class="btn" data-wm="buy:${cur}:${k}:5">+5</button></span></div>`}).join('')}
-      <p class="note">${esc(nm(cur))} cobra ×${num(S.prem,2)} sobre el precio nacional. Países que te sancionan, enemigos o con tensión alta no venden (embargo).</p>`})()}</div>`}
+      <p class="note">${esc(nm(cur))} cobra ×${num(S.prem,2)} sobre el precio nacional por la entrega inmediata${wmIx()?' (los pedidos normales, más baratos, se hacen desde el panel Ejército)':''}. Países que te sancionan, enemigos, con tensión alta o bajo embargo de la ONU no venden.</p>`})()}</div>`}
   if(s==='dip'){const al=Object.keys(m.ally).filter(i=>G.C[i]&&OWN[i]?.length),gu=Object.keys(m.guar).filter(i=>G.C[i]&&OWN[i]?.length),tens=alive().filter(c=>c.id!==G.player).map(c=>[c,m.tens[c.id]||0]).sort((x,y)=>y[1]-x[1]).slice(0,12),rearm=alive().filter(c=>c.id!==G.player&&wmC(c.id).rearm>1.5).sort((a,b)=>wmC(b.id).rearm-wmC(a.id).rearm).slice(0,8),arm=Object.keys(m.arm).filter(k=>k.startsWith(G.player+'|'));
     h+=`<div class="sec"><h3>Alianzas <small>${al.length}</small></h3>${al.length?al.map(i=>`<div class="row" style="cursor:pointer" data-sel="${i}"><span>${fl(i)} ${esc(nm(i))} <span class="pill ${m.ally[i].t==='off'?'b':'g'}">${m.ally[i].t==='off'?'ofensiva':'defensiva'}</span></span><span class="note">rel. ${Math.round(G.C[i].rel)} · desde ${dateStr(m.ally[i].s)}</span></div>`).join(''):'<p class="empty">Sin alianzas. Fírmalas desde la tarjeta de un país con relación ≥ 50 (defensiva) o ≥ 70 (ofensiva).</p>'}
     <p class="note">Alianza defensiva: si te atacan, tu aliado entra (y tú debes acudir si lo atacan). Ofensiva: además se suma a tus guerras de agresión.</p></div>
@@ -10543,8 +10672,9 @@ MODS.cardClick.push(e=>{const b=e.target.closest('[data-wm]');if(b)return wmClic
 $('#panel').addEventListener('change',e=>{const t=e.target;if(!G)return;if(t.dataset.wmres){const w=G.wars.find(x=>x.id==t.dataset.wmres);if(w){wmW(w).res=+t.value;save()}}if(t.dataset.wmobj!=null){const w=G.wars.find(x=>x.id==t.dataset.wmobj);if(w){wmW(w).obj=t.value||null;save()}}});
 // panel Ejército: acceso al centro de guerra y cola de encargos con cancelación
 const _wm_armyPanel=armyPanel;armyPanel=function(){let h=_wm_armyPanel();const m=wm();
-  const q=`<div class="sec"><h3>En formación <small>${G.army.q.length} encargos</small></h3>${G.army.q.map((x,i)=>`<div class="row"><span>${x.n} × ${UNITS[x.k].n}${x.src&&x.src!=='prop'?` <small class="note">· de ${esc(nm(x.src))}</small>`:''}</span><span style="display:flex;gap:8px;align-items:center"><span class="note">${x.t} trim.</span><span class="wmq">${bar(100*(1-x.t/Math.max(1,x.t0||x.t)),'var(--good)')}</span><button class="btn" data-wm="cq:${i}" title="Cancelar">✕</button></span></div>`).join('')||'<p class="empty">Ninguna unidad en formación.</p>'}<p class="note">Las unidades encargadas se incorporan al ejército al terminar su formación y cuentan en tu fuerza. Coste actual −${Math.round((1-wmProdMult())*100)}% por tu industria militar.</p></div>`;
-  const i=h.indexOf('<div class="sec"><h3>En formación</h3>');if(i>=0){const j=h.indexOf('<div class="sec"><h3>Guerras civiles',i);if(j>i)h=h.slice(0,i)+q+h.slice(j)}
+  // si Industria está cargado, la cola («Pedidos en curso») la dibuja él: no se duplica
+  if(!wmIx()){const q=`<div class="sec"><h3>En formación <small>${G.army.q.length} encargos</small></h3>${G.army.q.map((x,i)=>`<div class="row"><span>${x.n} × ${UNITS[x.k].n}${!wmNac(x)?` <small class="note">· de ${esc(nm(x.src))}</small>`:''}</span><span style="display:flex;gap:8px;align-items:center"><span class="note">${x.t} trim.</span><span class="wmq">${bar(100*(1-x.t/Math.max(1,x.t0||x.t)),'var(--good)')}</span><button class="btn" data-wm="cq:${i}" title="Cancelar">✕</button></span></div>`).join('')||'<p class="empty">Ninguna unidad en formación.</p>'}<p class="note">Las unidades encargadas se incorporan al ejército al terminar su formación y cuentan en tu fuerza. Coste actual −${Math.round((1-wmProdMult())*100)}% por tu industria militar.</p></div>`;
+  const i=h.indexOf('<div class="sec"><h3>En formación</h3>');if(i>=0){const j=h.indexOf('<div class="sec"><h3>Guerras civiles',i);if(j>i)h=h.slice(0,i)+q+h.slice(j)}}
   const btn=`<button class="btn pri" style="width:100%;margin:6px 0 10px" data-goto="guerra">⚔ Centro de guerra: frentes, mar y aire, movilización, alianzas y paz</button>`;
   const k=h.indexOf('<div class="pb">');return k>=0?h.slice(0,k+16)+btn+h.slice(k+16):h};
 // depuración / pruebas
@@ -10554,6 +10684,127 @@ try{Object.assign(window.__cx,{wmWars:()=>wars(),wmAI:()=>aiWars(),wm:()=>wm(),w
 function wmCasus(t){const T=G.C[t];return!!T&&((wm().tens[t]||0)>=60||T.rel<=-40||T.psanc||(T.puppet&&T.puppet!==G.player&&enemyOfPlayer(T.puppet)))}
 const _wm_actions=actions;actions=function(t){const A=_wm_actions(t),T=G.C[t];if(!T)return A;const w=A.war&&A.war.find(x=>x.k==='war');if(w){const cb=wmCasus(t);if(wmArmist(G.player,t)){w.ok=false;w.d='Armisticio vigente'}else if(w.ok&&cb&&T.rel>-40)w.d='Casus belli válido (tensión '+Math.round(wm().tens[t]||0)+')'}return A};
 const _wm_doAct=doAct;doAct=function(k,t){if(k==='war'){const T=G.C[t];if(wmArmist(G.player,t)){toast('Armisticio vigente');return}if(T&&wmCasus(t)&&T.rel>-40){const o=T.rel;T.rel=-40;_wm_doAct(k,t);if(G.C[t])G.C[t].rel=Math.min(o,-40);return}}return _wm_doAct(k,t)};
+
+// ===================================================================
+//  SEGUNDA RONDA — integración con Industria/Mundo, ONU, crisis, mapa y pulido
+// ===================================================================
+// ---------- 7. Crisis de la IA con motivo: vecinos, rivales históricos o tensión alta ----------
+function wmHostile(a,b){return HOSTILE.some(([x,y])=>(x===a&&y===b)||(x===b&&y===a))}
+function wmCrisisOk(t){const c=G.C[t];if(!c||t===G.player)return false;if((wm().tens[t]||0)>=60)return true;if(wmHostile(t,G.player))return true;
+  if(wmNeighbors(G.player).has(t)||landBorder(t,G.player)||dist(t,G.player)<60)return true;
+  if(c.puppet&&enemyOfPlayer(c.puppet))return true;return false}
+const _wm_crisisStart=crisisStart;crisisStart=function(t,dk,byAI){
+  if(byAI&&!wmCrisisOk(t)){// la IA quería abrir una crisis con un país lejano y sin motivo: se busca un candidato con motivo real
+    const P=G.C[G.player],alt=alive().filter(c=>c.id!==G.player&&!enemyOfPlayer(c.id)&&!c.nap&&c.rel<-20&&power(c)>power(P)*.7&&wmCrisisOk(c.id)&&!wmArmist(c.id,G.player)).sort((a,b)=>(wm().tens[b.id]||0)-(wm().tens[a.id]||0))[0];
+    if(!alt)return;t=alt.id}
+  return _wm_crisisStart(t,dk,byAI)};
+
+// ---------- 8. ONU: alto el fuego, cascos azules y embargo de armas ----------
+if(!UNRES.some(r=>r[0]==='armas'))UNRES.push(['armas','Embargo de armas','CS','Nadie vende armamento al país señalado durante 2 años; su rearme se frena',1]);
+const _wm_unVote=unVote;unVote=function(id,r,prop,tgt){if(r[0]!=='armas')return _wm_unVote(id,r,prop,tgt);
+  const c=G.C[id];if(!c)return'abs';if(id===tgt)return'no';if(id===prop)return'si';const T=tgt?G.C[tgt]:null;if(!T)return'abs';
+  const ally=(c.bloc&&c.bloc===T.bloc)||T.puppet===id||c.puppet===tgt,tRel=tgt===G.player?c.rel:(ally?50:0),relP=prop===G.player?c.rel:(c.bloc&&c.bloc===G.C[prop]?.bloc?40:0)+R(-20,20);
+  let s=relP*.35-tRel*.6+(ally?-55:0)+(T.gov==='A'&&c.gov==='D'?12:0)+(atWar(tgt).some(w=>w.a[0]===tgt)?22:atWar(tgt).length?8:-10)+(wmC(tgt).rearm>2?8:0)+R(-18,18);
+  return s>12?'si':s<-12?'no':'abs'};
+function wmUnPeaceWrap(fn){// una «misión de paz» que cierra una guerra deja un armisticio de 8 trimestres; si la guerra sigue (p. ej. la real), el frente queda congelado
+  return function(...args){const before=G.wars.slice();const out=fn.apply(this,args);const after=new Set(G.wars);
+    before.forEach(w=>{if(after.has(w))return;const u=unInit();const tg=[w.a[0],w.d[0]].find(id=>u.pk&&u.pk[id]>G.turn);wmArmistice(w.a[0],w.d[0],8);if(wmSideOf(w,G.player)||tg){log(`Alto el fuego ${tg?'impuesto por los cascos azules':'mediado'} entre ${nm(w.a[0])} y ${nm(w.d[0])}: armisticio de 8 trimestres.`);wm().hist.unshift({d:dateStr(),t:`Alto el fuego ${nm(w.a[0])}–${nm(w.d[0])} (ONU)`})}});return out}}
+const _wm_unApply=unApply;unApply=function(r,prop,tgt){const u=unInit();if(r[0]==='armas'&&tgt&&G.C[tgt]){u.emb=u.emb||{};u.emb[tgt]=G.turn+8;const T=G.C[tgt];T.rel=cl(T.rel-(tgt===G.player?0:4),-100,100);
+    // los pedidos al extranjero pendientes del embargado se cancelan (con reembolso parcial)
+    if(tgt===G.player){const keep=[];G.army.q.forEach(q=>{if(wmNac(q))keep.push(q);else{recv((q.cost||q.c||unitCost(q.k)*q.n)*.7);log(`Embargo: ${nm(q.src)} cancela la entrega de ${q.n} ${UNITS[q.k].n.toLowerCase()} (reembolso del 70 %).`)}});G.army.q=keep;if(G.ix&&G.ix.sup&&G.ix.sup!=='nac')G.ix.sup='nac'}
+    log(`🇺🇳 La ONU decreta un embargo de armas contra ${nm(tgt)} hasta ${dateStr(G.turn+8)}.`);return}
+  if(r[0]==='paz'&&tgt)return wmUnPeaceWrap(_wm_unApply).call(this,r,prop,tgt);return _wm_unApply(r,prop,tgt)};
+// la IA también propone embargos de armas contra agresores (votación del Consejo con el jugador si es miembro)
+function wmUnEmbargoTurn(){const u=unInit();if(G.turn<u.next-1||Math.random()>.12)return;const wars=G.wars.filter(w=>w.t>=3&&G.C[w.a[0]]&&!u.emb?.[w.a[0]]);if(!wars.length)return;const agg=pick(wars).a[0];if(agg===G.player&&Math.random()<.5)return;
+  const r=UNRES.find(x=>x[0]==='armas'),prop=pick(unMem().filter(c=>c.id!==agg&&c.id!==G.player&&c.gdp>500&&!wmSideOf(atWar(agg)[0]||{a:[],d:[]},c.id)));if(!prop)return;u.next=G.turn+4+Math.floor(Math.random()*3);
+  const go=myV=>{const res=unTally(r,prop.id,agg,myV);u.hist.unshift({t:G.turn,k:'armas',p:prop.id,tg:agg,ok:res.pass,si:res.si,no:res.no,me:myV});u.hist=u.hist.slice(0,30);if(res.pass)unApply(r,prop.id,agg);if(myV&&agg!==G.player){G.C[agg].rel=cl(G.C[agg].rel+(myV==='no'?8:myV==='si'?-10:0),-100,100)}unShow(r,prop.id,agg,res)};
+  const inCS=P5.includes(G.player)||u.cs.includes(G.player);if(!inCS||!inPower()){go(null);return}
+  modal('Consejo de Seguridad de la ONU',`Votación: Embargo de armas — ${nm(agg)}`,{html:`<p><b>${esc(nm(prop.id))}</b> propone un embargo de armas contra <b>${esc(nm(agg))}</b> por su guerra${agg===G.player?' (¡va contra ti!)':''}.</p>${P5.includes(G.player)?'<p class="note">Eres miembro permanente: tu «No» es un <b>veto</b>.</p>':''}`},
+    [['Votar Sí','Apoyas el embargo',()=>go('si')],['Abstenerse','',()=>go('abs')],[P5.includes(G.player)?'Vetar':'Votar No','Te opones',()=>go('no')]])}
+// panel ONU: guerras en curso con resumen, cascos azules, embargos y atajos
+const _wm_unPanel=unPanel;unPanel=function(){let h=_wm_unPanel();try{const u=unInit(),wars=G.wars.filter(w=>OWN[w.a[0]]?.length&&OWN[w.d[0]]?.length),wait=Math.max(0,4-(G.turn-u.last)),can=inPower()&&!wait&&G.pc>=2;
+    const emb=Object.keys(u.emb||{}).filter(id=>u.emb[id]>G.turn&&G.C[id]),pk=Object.keys(u.pk||{}).filter(id=>u.pk[id]>G.turn&&G.C[id]);
+    const sec=`<div class="sec"><h3>Guerras bajo la mirada de la ONU <small>${wars.length} en curso</small></h3>${wars.length?wars.map(w=>`<div class="card" style="padding:8px 10px"><div class="row"><span>${fl(w.a[0])} ${esc(nm(w.a[0]))}${w.a.length>1?' +'+(w.a.length-1):''} <span class="note">contra</span> ${fl(w.d[0])} ${esc(nm(w.d[0]))}${w.d.length>1?' +'+(w.d.length-1):''}</span><span class="note">${wmFrozen(w)?`<b class="pos">cascos azules · ${wmFrozenLeft(w)} trim.</b>`:w.t+' trim.'}</span></div><p class="note" style="margin:4px 0 6px">${esc(wmSummary(w))}</p>
+      <div class="chips"><button class="chip" data-wm="unpaz:${w.a[0]}" ${can&&!wmFrozen(w)?'':'disabled'} title="Resolución del Consejo de Seguridad: alto el fuego y cascos azules (2 PC)">☮ Misión de paz</button><button class="chip" data-wm="unarm:${w.a[0]}" ${can&&!wmEmbargo(w.a[0])?'':'disabled'} title="Resolución del Consejo de Seguridad: embargo de armas al agresor (2 PC)">⛔ Embargo a ${esc(nm(w.a[0]))}</button>${w.a[0]!==G.player&&w.d[0]!==G.player?`<button class="chip" data-wm="unarm:${w.d[0]}" ${can&&!wmEmbargo(w.d[0])?'':'disabled'} title="Embargo de armas al defensor (2 PC)">⛔ Embargo a ${esc(nm(w.d[0]))}</button>`:''}</div></div>`).join(''):'<p class="empty">No hay guerras entre Estados en este momento.</p>'}
+      ${pk.length?`<p class="note" style="margin-top:8px"><b>Cascos azules desplegados:</b> ${pk.map(id=>`${fl(id)} ${esc(nm(id))} · hasta ${dateStr(u.pk[id])}`).join(' · ')}. Mientras dure la misión no hay avances ni bajas en sus frentes y el agresor no puede volver a declarar la guerra.</p>`:''}
+      ${emb.length?`<p class="note"><b>Embargos de armas:</b> ${emb.map(id=>`${fl(id)} ${esc(nm(id))} · hasta ${dateStr(u.emb[id])}`).join(' · ')}. Nadie les vende armamento y su rearme se frena.</p>`:''}</div>`;
+    const i=h.indexOf('<div class="sec"><h3>Historial de votaciones');h=i>0?h.slice(0,i)+sec+h.slice(i):h.replace(/<\/div>\s*$/,sec+'</div>')}catch(e){console.error('wm onu',e)}return h};
+// envolturas que solo pueden hacerse cuando todos los módulos han cargado (al iniciar la partida)
+MODS.init.push(()=>{
+  if(!recruit._wmEmb){const r0=recruit;recruit=function(k,n){if(G&&wmEmbargo(G.player)&&(G.ix?(G.ix.sup||'nac')!=='nac':false)){toast('Embargo de armas de la ONU: nadie te vende armamento');return}if(G&&wm().demil){toast('Tratado de desmilitarización vigente: no puedes encargar unidades');return}return r0(k,n)};recruit._wmEmb=1}
+  if(typeof orgApply==='function'&&!orgApply._wmPeace){const o0=orgApply;orgApply=function(oid,k,prop,tgt){if(k==='peace'&&tgt)return wmUnPeaceWrap(o0).call(this,oid,k,prop,tgt);return o0(oid,k,prop,tgt)};orgApply._wmPeace=1}
+  // compatibilidad: pedidos antiguos con src 'prop' pasan a 'nac' (así los cuenta Industria)
+  G.army.q.forEach(q=>{if(q.src==='prop')q.src='nac';if(q.cost==null&&q.c!=null)q.cost=q.c});
+  const u=G.un;if(u&&!u.emb)u.emb={}});
+MODS.turn.push(()=>{const u=G.un;if(u&&u.emb)for(const k in u.emb)if(G.turn>u.emb[k])delete u.emb[k];try{wmUnEmbargoTurn()}catch(e){console.error('wm onu',e)}});
+
+// ---------- 9. Resumen, modificadores y resumen del frente ----------
+function wmSummary(w){const ws=wmW(w),a=w.a[0],d=w.d[0],sc=Math.round(w.s),fr=w.fr||[],adv=fr.filter(f=>f.win==='a').length,ret=fr.filter(f=>f.win==='d').length,ca=(ws.cas[a]||{k:0}).k,cd=(ws.cas[d]||{k:0}).k;
+  let st;if(wmFrozen(w))st='el frente está congelado por los cascos azules';else if(!fr.length)st=landBorder(a,d)?'aún no hay línea de contacto':'sin frontera terrestre: todo depende del mar y de un desembarco';
+  else if(Math.abs(sc)<10&&!adv&&!ret)st='la guerra está estancada';else if(sc>0||adv>ret)st=`${nm(a)} lleva la iniciativa${adv?` y avanza en ${adv} frente${adv>1?'s':''}`:''}`;else st=`${nm(d)} resiste${ret?` y contraataca en ${ret} frente${ret>1?'s':''}`:''}`;
+  if(ws.bl.a||ws.bl.d)st+=`, con bloqueo naval sobre ${nm(ws.bl.a?d:a)}`;if(ws.bomb.a||ws.bomb.d)st+=` y bombardeos sobre ${nm(ws.bomb.a?d:a)}`;
+  return`${nm(a)}${w.a.length>1?' y sus aliados':''} contra ${nm(d)}${w.d.length>1?' y aliados':''} (${w.t} trim.): ${st}; marcador ${sc>0?'+':''}${sc}, ${num((ca+cd)/1000,0)} k muertos.`}
+function wmModsUI(w){const ws=wmW(w),me=wmSideOf(w,G.player),id=G.player;if(!me)return'';const mor=ws.mor[id]??60,sup=ws.sup[id]??1,air=me==='a'?ws.air:-ws.air,fr=w.fr||[],win=fr.length?fr.reduce((s,f)=>s+(f.win_||0),0)/fr.length:0;
+  const doc=wmDocOf(id),dm={man:[1.12,.94],fire:[1.08,1],def:[.9,1.18],asym:[.92,1.1]}[doc]||[1,1];const occN=(me==='a'?ws.occN_a:ws.occN_d)||0,gar=Math.max(.5,1-occN*(wm().gar==='heavy'?.006:wm().gar==='light'?.002:.004));
+  const gens=Object.values(w.gen||{}).map(i=>generals()[i]).filter(Boolean);
+  const items=[['Moral',.55+.45*mor/100,`Moral ${Math.round(mor)}: multiplica la fuerza entre ×0,55 y ×1. Sube con avances y buena estabilidad; baja con bajas, agotamiento, movilización, bombardeos y bloqueos.`],
+    ['Suministro',.6+.4*sup,`Suministro ${wmPct(sup)}: distancia a la capital, ferrocarril, puertos, tecnología Logística, plataformas logísticas, bloqueo enemigo e invierno.`],
+    ['Movilización',wmMobMult(id),'Fuerzas profesionales ×1 · movilización parcial ×1,15 · general ×1,35 (con coste de aprobación, PIB y estabilidad cada trimestre).'],
+    ['Doctrina',dm[0],`${WM_DOC[doc][0]}: ataque ×${num(dm[0],2)} · defensa ×${num(dm[1],2)}. ${WM_DOC[doc][1]}.`],
+    ['Aire',1+cl(air,-.5,.5)*.35,`Control del aire ${Math.round(air*100)}: la superioridad aérea golpea más (hasta ×1,18) o te castiga (hasta ×0,82). La antiaérea enemiga la reduce.`],
+    ['Clima',1-win*.3,win>.05?`Invierno/frío en los frentes (${Math.round(win*100)} %): −${Math.round(win*30)} % de ataque y +${Math.round(win*25)} % de bajas. Un general invernal lo anula.`:`Sin penalización climática ahora (${wmSeason()}).`],
+    ['Guarnición',gar,`${occN} provincias ocupadas: cada una resta tropas al frente (guarnición ${{light:'ligera',normal:'normal',heavy:'pesada'}[wm().gar]}).`]];
+  if(gens.length)items.push(['Generales',gens.reduce((s,g)=>s*(1+(g.sk-1)*.03)*(g.tr==='vet'?1.06:1),1),gens.map(g=>`${g.n}: ${wmTr(g.tr)[1]} (${wmTr(g.tr)[2]}), nivel ${g.sk}`).join(' · ')]);
+  if(ws.aid[me])items.push(['Apoyo',1+ws.aid[me],'Apoyo aéreo cercano o material enviado por aliados este trimestre.']);
+  return`<div class="chips wmmods" style="margin:2px 0 6px">${items.map(([n,v,t])=>`<span class="chip ${v>1.02?'pos':v<.98?'neg':''}" title="${esc(t)}">${n} ×${num(v,2)}</span>`).join('')}<span class="note" style="align-self:center">pasa el ratón para ver cada modificador</span></div>`}
+function wmFrontReport(w){const ws=wmW(w),me=wmSideOf(w,G.player)||'a',en=me==='a'?'d':'a',H=(ws.casH||[]).slice().reverse(),fr=w.fr||[];
+  const tot=H.reduce((s,r)=>{s.a+=r[1];s.d+=r[2];return s},{a:0,d:0});
+  const rows=H.slice(0,16).map(r=>`<tr><td>${esc(dateStr(r[0]))}</td><td class="${r[me==='a'?1:2]>r[en==='a'?1:2]?'neg':''}">${num(r[me==='a'?1:2]/1000,1)} k</td><td>${num(r[en==='a'?1:2]/1000,1)} k</td><td>${(me==='a'?r[3]:-r[3])>0?'<span class="pos">+'+(me==='a'?r[3]:-r[3])+'</span>':(me==='a'?r[3]:-r[3])<0?'<span class="neg">'+(me==='a'?r[3]:-r[3])+'</span>':'—'}</td></tr>`).join('');
+  const fl_=fr.map(f=>`<div class="row"><span><b>${esc(f.n)}</b> <small class="note">${f.amph?'anfibio':RGN[f.rg||0]}${f.ter?' · '+esc(f.ter):''}</small></span><span class="${f.win===me?'pos':f.win&&f.win!=='='?'neg':''}">${f.win==='='?'estable':f.win===me?'avanzas':'retrocedes'}${f.cap?' · '+f.cap+' prov.':''} · ${num((me==='a'?f.ka:f.kd)/1000,1)} k / ${num((me==='a'?f.kd:f.ka)/1000,1)} k</span></div>`).join('');
+  modal('Resumen del frente',wmWarName(w),{html:`<p class="note" style="margin-top:0">${esc(wmSummary(w))}</p><div class="kpi" style="grid-template-columns:repeat(3,1fr)"><div><b>${num(tot.a/1000,1)} k</b><small>Muertos de ${esc(nm(w.a[0]))} (${H.length} trim.)</small></div><div><b>${num(tot.d/1000,1)} k</b><small>Muertos de ${esc(nm(w.d[0]))}</small></div><div><b>${H.length?num((tot[me]||0)/H.length/1000,1):0} k</b><small>Tus bajas por trimestre</small></div></div>
+    ${fl_?`<div class="sec"><h3>Frentes ahora <small>estado · bajas propias / enemigas</small></h3>${fl_}</div>`:''}
+    <div class="sec"><h3>Bajas por trimestre <small>últimos ${Math.min(16,H.length)}</small></h3><table class="wmtab"><thead><tr><th>Trimestre</th><th>Propias</th><th>Enemigas</th><th>Provincias</th></tr></thead><tbody>${rows||'<tr><td colspan="4" class="note">Todavía no hay combates.</td></tr>'}</tbody></table></div>`},[['Cerrar','',()=>{}]])}
+// tarjeta de guerra: frase resumen, modificadores con ayuda y botón de resumen del frente
+{const _card=wmWarCard;wmWarCard=function(w,full){let h=_card(w,full);const sum=`<p class="note wmsum" style="margin:0 0 6px">${esc(wmSummary(w))}</p>`;const i=h.indexOf('<div class="kpi"');if(i>0)h=h.slice(0,i)+sum+h.slice(i);
+  if(full){h=h.replace('<div class="row"><span class="note">Tropas asignadas</span>',wmModsUI(w)+'<div class="row"><span class="note">Tropas asignadas</span>');
+    h=h.replace(`<button class="act" data-wm="neg:${w.id}"`,`<button class="act" data-wm="front:${w.id}"><b>Resumen del frente</b><small>Bajas por trimestre, frentes y provincias ganadas o perdidas</small></button><button class="act" data-wm="neg:${w.id}"`)}
+  if(wmFrozen(w))h=h.replace('<div class="acts" style="margin-top:8px">',`<p class="note"><b class="pos">Cascos azules de la ONU</b>: el frente está congelado ${wmFrozenLeft(w)} trimestres más; puedes negociar la paz mientras tanto.</p><div class="acts" style="margin-top:8px">`);return h}}
+MODS.panelClick.push(b=>{const v=b.dataset.wm;if(!v)return false;const[k,t]=v.split(':');
+  if(k==='front'){const w=G.wars.find(x=>x.id==t);if(w)wmFrontReport(w);return true}
+  if(k==='unpaz'){unPropose('paz',t);return true}if(k==='unarm'){unPropose('armas',t);return true}return false});
+
+// ---------- 10. Mapa: frentes con flechas, bloqueos, control del mar y marcadores ----------
+let WM_MAPK='',WM_MAPV=0;
+function wmMapGroup(){let g=document.getElementById('gWar');if(!g){const ref=document.getElementById('gBld');if(!ref)return null;g=document.createElementNS('http://www.w3.org/2000/svg','g');g.id='gWar';ref.parentNode.insertBefore(g,ref)}return g}
+function wmCoastCent(id){const l=(OWN[id]||[]).filter(wmCoast);if(!l.length)return null;const c=wmCent(l);let r=0;l.forEach(i=>{r=Math.max(r,Math.hypot(PROV[i].x-c[0],PROV[i].y-c[1]))});return{c,r:cl(r+6,10,70)}}
+function wmDrawMap(){const g=wmMapGroup();if(!g)return;const wars=G.wars.filter(w=>OWN[w.a[0]]?.length&&OWN[w.d[0]]?.length&&(w.fr||[]).length||G.wm&&G.wm.wars[w.id]&&(G.wm.wars[w.id].bl.a||G.wm.wars[w.id].bl.d));
+  const key=G.turn+'|'+sel+'|'+WM_MAPV+'|'+wars.map(w=>w.id+':'+(w.fr||[]).length).join();if(key===WM_MAPK)return;WM_MAPK=key;if(!wars.length){g.innerHTML='';return}
+  const col={me:'#7fe0a6',en:'#ff6a4d',n:'#e8a13f',n2:'#f1d58a'};
+  let h=`<defs>${Object.entries(col).map(([k,c])=>`<marker id="wmArr_${k}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker>`).join('')}</defs>`;const mk=[];
+  wars.forEach(w=>{const ws=wmW(w),me=wmSideOf(w,G.player),isSel=sel&&(w.a.includes(sel)||w.d.includes(sel));const cOf=sd=>me?(sd===me?'me':'en'):(sd==='a'?'n':'n2');const op=isSel||me?1:.75;
+    // flechas de la ofensiva por frente
+    (w.fr||[]).forEach(f=>{if(f.win!=='a'&&f.win!=='d')return;if(!f.ca||!f.cd)return;const from=f.win==='a'?f.ca:f.cd,to=f.win==='a'?f.cd:f.ca;const dx=to[0]-from[0],dy=to[1]-from[1],d=Math.hypot(dx,dy)||1;const L=cl(d*.55,6,22),ux=dx/d,uy=dy/d;const x1=from[0]+ux*Math.max(0,(d-L)/2),y1=from[1]+uy*Math.max(0,(d-L)/2),x2=x1+ux*L,y2=y1+uy*L;const c=col[cOf(f.win)];
+      h+=`<g class="wmarr" opacity="${op}"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="rgba(10,14,18,.85)" stroke-width="4.5" stroke-linecap="round" vector-effect="non-scaling-stroke"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="2.2" stroke-linecap="round" vector-effect="non-scaling-stroke" marker-end="url(#wmArr_${cOf(f.win)})"><title>${esc(f.n)}: ${esc(nm(f.win==='a'?w.a[0]:w.d[0]))} avanza${f.cap?' · '+f.cap+' prov. tomadas':''}</title></line></g>`;
+      (f.sg||[]).forEach(([i,n,t])=>{mk.push([PROV[i].x,PROV[i].y,'⚔',`Cerco de ${PROV[i].n} ${n}/${t}`,col[cOf(f.win)]])})});
+    // bloqueos navales: anillo punteado alrededor de la costa del bloqueado
+    ['a','d'].forEach(sd=>{if(!ws.bl[sd])return;const bk=sd==='a'?w.d[0]:w.a[0],cc=wmCoastCent(bk);if(!cc)return;const c=col[cOf(sd)];
+      h+=`<g class="wmbl" opacity="${op}"><circle cx="${cc.c[0]}" cy="${cc.c[1]}" r="${cc.r}" fill="none" stroke="rgba(10,14,18,.7)" stroke-width="4" vector-effect="non-scaling-stroke"/><circle cx="${cc.c[0]}" cy="${cc.c[1]}" r="${cc.r}" fill="${c}" fill-opacity=".06" stroke="${c}" stroke-width="1.8" stroke-dasharray="7 5" vector-effect="non-scaling-stroke"><title>Bloqueo naval de ${esc(nm(sd==='a'?w.a[0]:w.d[0]))} sobre ${esc(nm(bk))}</title></circle></g>`;mk.push([cc.c[0],cc.c[1]-cc.r,'⚓',`Bloqueo naval sobre ${nm(bk)}`,c])});
+    // zona de control del mar entre ambos litorales
+    if(Math.abs(ws.sea||0)>.15){const A=wmCoastCent(w.a[0]),D=wmCoastCent(w.d[0]);if(A&&D){const sd=ws.sea>0?'a':'d',c=col[cOf(sd)];const mx=(A.c[0]+D.c[0])/2,my=(A.c[1]+D.c[1])/2,rx=cl(Math.hypot(A.c[0]-D.c[0],A.c[1]-D.c[1])*.3,14,60);
+      h+=`<ellipse class="wmsea" cx="${mx}" cy="${my}" rx="${rx}" ry="${rx*.55}" fill="${c}" fill-opacity=".10" stroke="${c}" stroke-opacity=".55" stroke-width="1" stroke-dasharray="2 3" vector-effect="non-scaling-stroke" opacity="${op}"><title>Control del mar: ${esc(nm(sd==='a'?w.a[0]:w.d[0]))} (${Math.round(Math.abs(ws.sea)*100)})</title></ellipse>`;mk.push([mx,my,'〰',`Control del mar: ${nm(sd==='a'?w.a[0]:w.d[0])}`,c])}}
+    // bombardeo estratégico: sobre la capital del bombardeado · desembarcos: cabezas de playa
+    ['a','d'].forEach(sd=>{if(!ws.bomb[sd])return;const tg=sd==='a'?w.d[0]:w.a[0],p=capPt(tg);if(p)mk.push([p[0],p[1]-7,'✈',`Bombardeo estratégico de ${nm(sd==='a'?w.a[0]:w.d[0])} sobre ${nm(tg)}`,col[cOf(sd)]])});
+    (ws.land||[]).forEach(([i,sd])=>{if(!G.pv[i]||!G.pv[i].oc)return;mk.push([PROV[i].x,PROV[i].y,'🪖',`Cabeza de playa en ${PROV[i].n}`,col[cOf(sd)]])})});
+  h+=mk.map(([x,y,t,tip,c])=>`<g class="wmk" data-x="${x}" data-y="${y}"><circle r="8" fill="rgba(14,20,24,.9)" stroke="${c}" stroke-width="1.4"/><text y="0.5" text-anchor="middle" dominant-baseline="central" font-size="10">${t}</text><title>${esc(tip)}</title></g>`).join('');
+  g.innerHTML=h;wmScaleMarks()}
+function wmScaleMarks(){try{const r=mapRect(),s=Math.min(r.width/VB.w,r.height/VB.h)||1,k=1/s;document.querySelectorAll('#gWar .wmk').forEach(e=>e.setAttribute('transform',`translate(${e.dataset.x},${e.dataset.y}) scale(${k})`))}catch(e){}}
+{const _rm=renderMap;renderMap=function(){_rm();try{if(G)wmDrawMap()}catch(e){console.error('wm map',e)}}}
+{const _si=scaleIcons;scaleIcons=function(){_si();wmScaleMarks()}}
+// las acciones navales/aéreas cambian el mapa en el mismo turno
+{const _clk=wmClick;wmClick=function(v){const k=v.split(':')[0];if(['bl','bomb','land','off','mob'].includes(k))WM_MAPV++;return _clk(v)}}
+// registrar cabezas de playa de los desembarcos (para el marcador)
+{const _clk2=wmClick;wmClick=function(v){const[k,id]=v.split(':');if(k!=='land')return _clk2(v);const w=G.wars.find(x=>x.id==id);const before=w?(wmSideOf(w,G.player)==='a'?w.occ:w.occd).slice():[];const out=_clk2(v);if(w&&G.wars.includes(w)){const ws=wmW(w),me=wmSideOf(w,G.player),now=me==='a'?w.occ:w.occd;now.filter(i=>!before.includes(i)).forEach(i=>{(ws.land=ws.land||[]).push([i,me])})}return out}}
+try{Object.assign(window.__cx,{wmDrawMap,wmSummary,wmFrontReport,wmCrisisOk})}catch(e){}
 
 
 // ===== mod industria.js =====
@@ -10603,7 +10854,7 @@ build=function(id,prov){const x=indById(id);if(!x||G.over)return;const n0=(G.bld
   b.emp=ixJobs(x);if(r<c&&!build.quiet)toast(`🏗 ${esc(x[1])}: ${fmt(c-r)} $ se financian con deuda`)};
 function ixCancelBld(i){const b=(G.blds||[])[i];if(!b||b.turns<=0)return;const t0=b.t0||indById(b.t)[4],ref=b.cost*(.35+.5*b.turns/t0);recv(ref);G.blds.splice(i,1);log(`Obra cancelada: ${b.n}. Se recuperan ${fmt(ref)} $ (${Math.round((.35+.5*b.turns/t0)*100)}%).`);toast(`✖ Cancelada ${esc(b.n)} · recuperas ${fmt(ref)} $`);save();renderAll()}
 function ixCloseBld(i){const b=(G.blds||[])[i];if(!b||b.turns>0||b.closed)return;const P=G.C[G.player],x=indById(b.t),e=x[5];b.closed=G.turn;const out=b.out||b.cost*1.4;P.gdp=Math.max(1,P.gdp-out*.7);if(e.res)G.pbonus[e.res[0]]=Math.max(0,G.pbonus[e.res[0]]-e.res[1]);G.igm[x[6]]-=1;G.igm.sin-=2;
-  const ci=G.cos.findIndex(c=>c.n===b.n);if(ci>=0)G.cos.splice(ci,1);log(`Cierra ${b.n}: ${b.emp||ixJobs(x)} mil empleos perdidos.`);toast(`🏚 Cierra ${esc(b.n)}`);save();renderAll()}
+  const ci=G.cos.findIndex(c=>c.n===b.n);if(ci>=0){ixBolsaDead(G.player,b.n,`${b.n} cierra sus puertas.`);G.cos.splice(ci,1)}log(`Cierra ${b.n}: ${b.emp||ixJobs(x)} mil empleos perdidos.`);toast(`🏚 Cierra ${esc(b.n)}`);save();renderAll()}
 function ixReopen(i){const b=(G.blds||[])[i];if(!b||!b.closed)return;const x=indById(b.t),c=b.cost*.4;ixPay(c,'Reapertura');delete b.closed;b.old=0;const P=G.C[G.player];P.gdp+=(b.out||b.cost*1.4)*.7;if(x[5].res)G.pbonus[x[5].res[0]]+=x[5].res[1];G.cos.push({n:b.n,s:x[2],st:b.mode!=='ppp',v:Math.round((b.out||b.cost*1.4)*.9),mine:1});log(`Reabre ${b.n} tras una reforma de ${fmt(c)} $.`);save();renderAll()}
 function ixModern(i){const b=(G.blds||[])[i];if(!b||!b.old||G.pc<1)return;const c=b.cost*.25;G.pc-=1;ixPay(c,'Modernización');b.old=0;log(`Modernizada ${b.n} (${fmt(c)} $).`);toast(`🔧 ${esc(b.n)} modernizada`);save();renderAll()}
 // ---------- 3. Pestaña Industrias (reescrita: cola arriba, cadenas, empleo, eficiencia) ----------
@@ -10639,6 +10890,8 @@ function ixPolTotal(){const X=ixG();return Object.values(X.pol).reduce((a,b)=>a+
 // turno: mantenimiento, envejecimiento, contaminación, empleo y migración interna
 function ixIndTurn(){const X=ixG(),P=G.C[G.player],have=ixHave(),byP=ixByProv();const done=ixDone();
   const upk=ixUpkeep();if(upk>0)pay(upk);
+  // empleo real (módulo Economía): cada inauguración baja el paro según los empleos creados
+  {const dn=done.length;if(X.doneN!=null&&dn>X.doneN&&G.macro&&G.macro[G.player]){const m=G.macro[G.player],ne=done.filter(b=>b.done==null||b.done>=G.turn-1).reduce((s,b)=>s+(b.emp||ixJobs(indById(b.t))),0);m.un=cl(m.un-ne/(P.pop*5),Math.max(1.5,(m.un0||5)*.5),45)}X.doneN=dn}
   done.forEach(b=>{if(b.done!=null&&(G.turn-b.done)%12===11&&Math.random()<.5)b.old=(b.old||0)+1});
   // eficiencia → flujo de PIB (pequeño, cada trimestre)
   let flow=0;done.forEach(b=>{flow+=(b.out||b.cost*1.4)*(ixEff(b,have,byP).e-1)*.04});P.gdp=Math.max(1,P.gdp+flow);
@@ -10656,18 +10909,42 @@ const IXSELL=['USA','RUS','CHN','FRA','DEU','GBR','ITA','ISR','KOR','SWE','TUR',
 const ixBranchOf=k=>UNITS[k].k;
 function ixFactories(dom){const have=ixHave();return(IXBR[dom]||[]).reduce((s,k)=>s+(have[k]||0),0)}
 function ixCapacity(dom){return ixFactories(dom)*IXCAP[dom]}
-function ixPending(dom){return G.army.q.filter(q=>UNITS[q.k].k===dom&&(q.src||'nac')==='nac').reduce((s,q)=>s+q.n,0)}
+// Guerra calcula su «capacidad industrial militar» con blds(): le añadimos los tipos nuevos (astillero militar, cohetes, satélites)
+if(typeof wmProd==='function'){const wmProd0=wmProd;wmProd=function(){return Math.round((wmProd0()+blds('navb')+blds('coh')*.5+blds('satf')*.5)*2)/2}}
+MODS.ix={capacity:ixCapacity,factories:ixFactories,have:ixHave,techLevel:id=>ixTechLevel(id),employment:()=>{const X=G&&G.ix;return X?Object.values(X.pemp||{}).reduce((a,b)=>a+b,0)+(X.femp||0):0}};
+function ixPending(dom){return G.army.q.filter(q=>UNITS[q.k]&&UNITS[q.k].k===dom&&ixIsNac(q)).reduce((s,q)=>s+q.n,0)}
 function ixSellers(k){const P=G.C[G.player],d=UNITS[k].k;return IXSELL.filter(id=>id!==G.player&&G.C[id]&&OWN[id]?.length).map(id=>{const c=G.C[id];const tl=ixTechLevel(id);let why='';if(enemyOfPlayer(id))why='en guerra';else if(c.psanc||c.sanc)why='sanciones';else if(c.rel<15)why='relación < 15';else if(c.bloc!==G.pb&&c.bloc!=='N'&&G.pb!=='N'&&c.rel<35)why='embargo: bloque rival (relación < 35)';else if(UNITS[k].req&&tl<ixTechNeed(k))why='no fabrica esta tecnología';else if(c.mil<40&&['car','ssn','bmb','stf','icb','hyp'].includes(k))why='no lo produce';else if(k==='icb')why='nadie vende armas nucleares';const mult=1.15+Math.max(0,(c.rel<40?.25:0))+(c.bloc!==G.pb?.15:0)+(['USA','FRA','GBR','ISR'].includes(id)?.15:0);return{id,why,mult,t:UNITS[k].t+1+(c.bloc!==G.pb?1:0),rel:c.rel}}).filter(s=>!s.why||G.ix.sup===s.id)}
 const ixTechNeed=k=>({spf:2,rbt:5,stf:4,drn:1,ssn:4,car:5,hyp:5,sat:4,cyb:2,icb:9})[k]||0;
 function ixCanMake(k){const d=UNITS[k].k;if(G.ix.lic[k]&&G.ix.lic[k]>G.turn)return{ok:1,lic:1};if(k==='cyb')return{ok:ixHave().ciber||ixHave().softw?1:0,need:'Centro de ciberseguridad'};if(k==='sat')return{ok:ixHave().satf?1:0,need:'Fábrica de satélites'};
   const f=ixFactories(d);return{ok:f>0,need:(IXBR[d]||[]).map(x=>indById(x)[1]).join(' o ')}}
-function ixOrderInfo(k,n){const X=ixG(),sup=X.sup||'nac';if(sup==='nac'){const cm=ixCanMake(k);if(!cm.ok)return{err:`Sin industria de defensa: necesitas ${cm.need} (o una licencia, o comprar fuera)`};const cap=ixCapacity(UNITS[k].k)||(cm.lic?2:0),pend=ixPending(UNITS[k].k),extra=cap?Math.floor((pend+n-1)/cap):0;return{cost:unitCost(k)*n*(cm.lic?1.1:1),t:UNITS[k].t+extra,src:'nac',extra,cap}}
+// cadena de suministro: qué materiales exige cada unidad (acero: acería; chips: fábrica de semiconductores o encapsulado)
+const IXUSUP={tnk:['acer'],art:['acer'],aad:['acer','chip'],rbt:['acer','chip'],ftr:['chip','acer'],stf:['chip'],bmb:['chip','acer'],hel:['acer'],drn:['chip'],awc:['chip'],frg:['acer'],dst:['acer','chip'],sub:['acer'],ssn:['acer','chip'],car:['acer','chip'],amp:['acer'],cms:['chip'],hyp:['chip'],sat:['chip']};
+const IXMATSELL={acer:'CHN IND JPN USA RUS KOR DEU BRA TUR ITA'.split(' '),chip:'USA TWN KOR JPN NLD CHN DEU ISR SGP'.split(' ')};
+const IXMATN={acer:'acero',chip:'chips'};
+function ixSupply(k){const need=IXUSUP[k]||[],have=ixHave();const out={ok:1,mult:1,dt:0,own:[],imp:[],miss:[]};
+  need.forEach(m=>{const has_=m==='chip'?(have.chip||have.semi):have[m];if(has_){out.own.push(m);return}
+    const sellers=IXMATSELL[m].filter(id=>id!==G.player&&G.C[id]&&OWN[id]?.length&&!enemyOfPlayer(id)&&!G.C[id].psanc&&!G.C[id].sanc&&G.C[id].rel>=0);
+    if(!sellers.length){out.ok=0;out.miss.push(m);return}out.imp.push([m,sellers.sort((a,b)=>G.C[b].rel-G.C[a].rel)[0]]);out.mult+=m==='acer'?.12:.2;out.dt=1});
+  out.why=out.miss.length?`Sin ${out.miss.map(m=>IXMATN[m]).join(' ni ')}: no tienes ${out.miss.map(m=>m==='acer'?'acería':'fábrica de chips').join(' ni ')} y ningún productor te lo vende`:out.imp.length?out.imp.map(([m,s])=>`${IXMATN[m]} importado de ${nm(s)}`).join(', ')+` (+${Math.round((out.mult-1)*100)}% y +1 trim.)`:'';return out}
+function ixSupplyUse(k,n){const sc=ixSupply(k);sc.imp.forEach(([m,s])=>{const S=G.C[s];if(S){S.gdp+=unitCost(k)*n*.04;S.rel=cl(S.rel+.5,-100,100)}});G.ix.stat.matimp=(G.ix.stat.matimp||0)+sc.imp.length*unitCost(k)*n*.1}
+function ixOrderInfo(k,n){const X=ixG(),sup=X.sup||'nac';if(sup==='nac'){const cm=ixCanMake(k);if(!cm.ok)return{err:`Sin industria de defensa: necesitas ${cm.need} (o una licencia, o comprar fuera)`};
+    const sc=ixSupply(k);if(!sc.ok)return{err:sc.why};
+    const d=UNITS[k].k,cap=ixCapacity(d)||(cm.lic?2:0),pend=ixPending(d),extra=cap?Math.floor((pend+n-1)/cap):0,pr=typeof wmProd==='function'?wmProd():0,pm=typeof wmProdMult==='function'?wmProdMult():1;
+    const t=Math.max(1,UNITS[k].t-(pr>=2&&d==='L'?1:0)-(pr>=4?1:0))+extra+sc.dt;return{cost:unitCost(k)*n*(cm.lic?1.1:1)*pm*sc.mult,t,src:'nac',extra,cap,sc:sc.imp.length?sc:null,scw:sc.why}}
   const s=ixSellers(k).find(x=>x.id===sup);if(!s)return{err:`${nm(sup)} no te vende esta unidad`};if(s.why)return{err:`${nm(sup)}: ${s.why}`};return{cost:unitCost(k)*n*s.mult,t:s.t,src:sup,mult:s.mult}}
-recruit=function(k,n){const P=G.C[G.player];if(UNITS[k].req&&!has(UNITS[k].req)&&(G.ix.sup||'nac')==='nac')return;const o=ixOrderInfo(k,n);if(o.err){toast('⛔ '+esc(o.err));return}
-  if(o.src!=='nac'&&G.pc<1){toast('Comprar fuera cuesta 1 PC');return}if(o.src!=='nac')G.pc-=1;const warn=ixPay(o.cost,'Compra');G.army.q.push({k,n,t:o.t,t0:o.t,cost:o.cost,src:o.src});
+// ¿es un pedido de fabricación nacional? (Guerra usa src:'prop'; nosotros 'nac')
+const ixIsNac=q=>!q.src||q.src==='nac'||q.src==='prop';
+const ixQCost=q=>q.cost||q.c||unitCost(q.k)*q.n;
+recruit=function(k,n){const P=G.C[G.player];if(!UNITS[k]||G.over)return;if(UNITS[k].req&&!has(UNITS[k].req)&&(G.ix.sup||'nac')==='nac'){toast('Requiere la tecnología '+techById(UNITS[k].req)[1]);return}
+  // comprobaciones del módulo Guerra (tratado de desmilitarización, deuda) si está cargado
+  if(typeof wm==='function'&&wm().demil){toast('Tratado de desmilitarización vigente: no puedes encargar unidades');return}
+  const o=ixOrderInfo(k,n);if(o.err){toast('⛔ '+esc(o.err));return}
+  if(G.fin&&G.fin.res<o.cost&&P.debt>160){toast('Sin reservas y deuda excesiva: no puedes financiar el encargo');return}
+  if(o.src!=='nac'&&G.pc<1){toast('Comprar fuera cuesta 1 PC');return}if(o.src!=='nac')G.pc-=1;const warn=ixPay(o.cost,'Compra');G.army.q.push({k,n,t:o.t,t0:o.t,cost:o.cost,c:o.cost,src:o.src,gen:Math.floor(G.turn/16)});
+  if(o.sc)ixSupplyUse(k,n);
   if(o.src!=='nac'){const S=G.C[o.src];S.gdp+=o.cost*.3;S.rel=cl(S.rel+2,-100,100);alive().forEach(c=>{if(c.id!==o.src&&enemyOfPlayer(c.id))c.rel-=1})}
   log(`${o.src==='nac'?'Se fabrican':'Se compran a '+nm(o.src)} ${n} ${UNITS[k].n.toLowerCase()} (${fmt(o.cost)} $, entrega en ${o.t} trim.).`);toast(`${o.src==='nac'?'🏭':fl(o.src)} ${n} × ${esc(UNITS[k].n)} · ${fmt(o.cost)} $ · ${o.t} trim.${warn?' · '+warn:''}`);save();renderAll()};
-function ixCancelUnit(i){const q=G.army.q[i];if(!q)return;const t0=q.t0||UNITS[q.k].t,ref=(q.cost||q.c||unitCost(q.k)*q.n)*(.4+.45*q.t/t0);recv(ref);G.army.q.splice(i,1);log(`Pedido cancelado: ${q.n} ${UNITS[q.k].n.toLowerCase()} (recuperas ${fmt(ref)} $).`);toast(`✖ Pedido cancelado · ${fmt(ref)} $`);save();renderAll()}
+function ixCancelUnit(i){const q=G.army.q[i];if(!q)return;const t0=q.t0||UNITS[q.k].t,ref=ixQCost(q)*(.4+.45*q.t/t0);recv(ref);G.army.q.splice(i,1);log(`Pedido cancelado: ${q.n} ${UNITS[q.k].n.toLowerCase()} (recuperas ${fmt(ref)} $).`);toast(`✖ Pedido cancelado · ${fmt(ref)} $`);save();renderAll()}
 function ixLicense(k){const c=unitCost(k)*3;if(G.pc<2)return;G.pc-=2;ixPay(c,'Licencia');G.ix.lic[k]=G.turn+20;log(`Licencia de producción de ${UNITS[k].n.toLowerCase()} por 20 trimestres (${fmt(c)} $).`);save();renderAll()}
 // obsolescencia y modernización
 function ixObs(k){const X=G&&G.ix;if(!X)return 0;const g=X.gen[k]||0,w=Math.floor(G.turn/16);return Math.min(.3,Math.max(0,w-g)*.1)}
@@ -10682,8 +10959,11 @@ function ixExportAct(i,ok){const X=ixG(),o=X.exp[i];if(!o)return;X.exp.splice(i,
 const enemyOf=(a,b)=>G.wars.some(w=>(w.a.includes(a)&&w.d.includes(b))||(w.a.includes(b)&&w.d.includes(a)));
 // industria de defensa inicial para potencias (partidas nuevas)
 const IXDEF={arms:'USA RUS CHN FRA GBR DEU ITA ISR KOR SWE TUR IND JPN ESP NLD BRA UKR POL CZE PAK IRN PRK ZAF CHE NOR FIN SRB BGR BLR EGY IDN SGP AUS CAN TWN',aero:'USA RUS CHN FRA GBR DEU ITA SWE KOR JPN BRA IND ESP TUR ISR CAN UKR IRN PAK IDN TWN',astil:'USA RUS CHN FRA GBR DEU ITA KOR JPN ESP IND NLD TUR BRA AUS SWE NOR SGP TWN UKR POL FIN DNK',coh:'USA RUS CHN FRA IND JPN ISR KOR IRN PRK GBR DEU ITA UKR PAK BRA TUR',satf:'USA RUS CHN FRA IND JPN ISR KOR GBR DEU ITA CAN TUR ARE'};
+const IXBASE={acer:'CHN IND JPN USA RUS KOR DEU BRA TUR ITA UKR IRN MEX ZAF VNM IDN EGY SAU TWN ESP FRA GBR POL CAN AUS ARG',chip:'USA TWN KOR JPN NLD CHN DEU ISR SGP MYS IRL',auto:'CHN USA JPN DEU IND KOR MEX BRA ESP FRA THA CZE GBR TUR ITA SVK IDN CAN RUS IRN',refi:'USA CHN RUS SAU IND KOR JPN IRN IRQ ARE KWT BRA MEX VEN NGA DZA CAN GBR DEU ITA ESP NLD SGP KAZ QAT'};
 function ixInitDefense(){const X=ixG();if(X.def0)return;X.def0=1;const P=G.C[G.player];if(!G.blds||G.blds.length)return;const own=(OWN[G.player]||[]).slice().sort((a,b)=>(G.pe[b]||0)-(G.pe[a]||0));if(!own.length)return;
-  const ks=[];for(const k in IXDEF)if(IXDEF[k].split(' ').includes(G.player))ks.push(k);if(!ks.length&&P.mil>=40)ks.push('arms');if(ks.includes('arms')&&P.mil>=45)ks.push('muni');if(!ks.length)return;ks.forEach((k,i)=>{const x=indById(k),p=own[i%Math.min(own.length,4)];G.blds.push({t:k,p,turns:0,t0:x[4],mode:'est',n:`${x[1]} de ${PROV[p]?.n||nm(G.player)}`,cost:indCost(x),done:G.turn-8,out:indCost(x)*1.4,emp:ixJobs(x),init:1})});log(`${nm(G.player)} cuenta con industria de defensa propia: ${ks.map(k=>indById(k)[1].toLowerCase()).join(', ')}.`)}
+  const ks=[];for(const k in IXDEF)if(IXDEF[k].split(' ').includes(G.player))ks.push(k);if(!ks.length&&P.mil>=40)ks.push('arms');if(ks.includes('arms')&&P.mil>=45)ks.push('muni');
+  // industria civil de partida (acero, chips, automoción, refino) según la economía real del país
+  for(const k in IXBASE)if(IXBASE[k].split(' ').includes(G.player)&&!ks.includes(k))ks.push(k);if(!ks.length)return;ks.forEach((k,i)=>{const x=indById(k),p=own[i%Math.min(own.length,4)];G.blds.push({t:k,p,turns:0,t0:x[4],mode:'est',n:`${x[1]} de ${PROV[p]?.n||nm(G.player)}`,cost:indCost(x),done:G.turn-8,out:indCost(x)*1.4,emp:ixJobs(x),init:1})});log(`${nm(G.player)} cuenta con industria de defensa propia: ${ks.map(k=>indById(k)[1].toLowerCase()).join(', ')}.`)}
 // panel Ejército: bloque de industria de defensa + pedidos + exportaciones
 const ixArmy0=armyPanel;
 armyPanel=function(){let h=ixArmy0();const X=ixG(),P=G.C[G.player],sup=X.sup||'nac';
@@ -10695,17 +10975,17 @@ armyPanel=function(){let h=ixArmy0();const X=ixG(),P=G.C[G.player],sup=X.sup||'n
   <div class="row"><span class="note">Proveedor de los pedidos</span></div><div class="chips ixsup"><button class="chip ${sup==='nac'?'on':''}" data-ixsup="nac">🏭 Fabricación nacional</button>${sellers.map(id=>`<button class="chip ${sup===id?'on':''}" data-ixsup="${id}" title="relación ${Math.round(G.C[id].rel)}">${fl(id)} ${esc(nm(id))}</button>`).join('')}</div>${sup!=='nac'&&!sellers.includes(sup)?`<p class="neg">${esc(nm(sup))} ya no puede venderte armas: elige otro proveedor.</p>`:''}
   ${sup!=='nac'?`<p class="note">Comprando a ${esc(nm(sup))}: precio ×${num(1.15+(G.C[sup].rel<40?.25:0)+(G.C[sup].bloc!==G.pb?.15:0)+(['USA','FRA','GBR','ISR'].includes(sup)?.15:0),2)}, entrega +${1+(G.C[sup].bloc!==G.pb?1:0)} trim., 1 PC por pedido. Mejora su relación contigo y su economía.</p>`:''}</div>`;
   const RAMAS=[['Tierra',k=>UNITS[k].k==='L'],['Aire',k=>UNITS[k].k==='A'],['Mar',k=>UNITS[k].k==='S'],['Estratégico',k=>UNITS[k].k==='T'&&!['sat','cyb'].includes(k)],['Espacio',k=>k==='sat'],['Ciber',k=>k==='cyb']];
-  blk+=`<div class="sec"><h3>Catálogo por rama <small>qué puedes fabricar, importar o no</small></h3>${RAMAS.map(([n,f])=>{const ks=Object.keys(UNITS).filter(f);return`<div class="row ixcat"><span><b>${n}</b></span><span class="chips" style="justify-content:flex-end">${ks.map(k=>{const o=ixOrderInfo(k,1),lock=UNITS[k].req&&!has(UNITS[k].req);const st=k==='icb'?(has('nuc')?'nac':'no'):o.err?(lock?'lock':'no'):o.src==='nac'?'nac':'imp';return`<span class="chip ixc-${st}" title="${esc(o.err||(o.src==='nac'?'fabricación nacional':'importado de '+nm(o.src)))}">${esc(UNITS[k].n.split(' ')[0])}${st==='imp'?' ↓':st==='lock'?' 🔒':st==='no'?' ✖':''}</span>`}).join('')}</span></div>`}).join('')}<p class="note">↓ importado · 🔒 requiere tecnología · ✖ sin fábrica ni proveedor.</p></div>`;
-  blk+=`<div class="sec"><h3>Pedidos en curso <small>${q.length?`${q.length} · ${fmt(q.reduce((s,[x])=>s+(x.cost||x.c||0),0))} $`:'ninguno'}</small></h3>${q.length?q.sort((a,b)=>a[0].t-b[0].t).map(([x,i])=>{const t0=x.t0||UNITS[x.k].t,ref=(x.cost||unitCost(x.k)*x.n)*(.4+.45*x.t/t0);return`<div class="bq"><span class="bqi">${(x.src||'nac')==='nac'?'🏭':fl(x.src)}</span><div style="flex:1;min-width:0"><b>${x.n} × ${UNITS[x.k].n}</b><small class="note" style="display:block">${(x.src||'nac')==='nac'?'fabricación nacional':'comprado a '+esc(nm(x.src))} · ${fmt(x.cost||unitCost(x.k)*x.n)} $</small><div class="ixtl">${Array.from({length:t0},(_,k)=>`<i class="${k<t0-x.t?'on':''}${k===t0-x.t?' cur':''}"></i>`).join('')}<span>${x.t} trim.</span></div></div><div class="ixqa"><button class="btn" data-ixcu="${i}" title="Cancelar: recuperas ${fmt(ref)} $">✖ ${fmt(ref)}</button></div></div>`}).join(''):'<p class="empty">No hay unidades en fabricación ni compras pendientes. Usa +1 / +5 en cada unidad.</p>'}</div>`;
+  blk+=`<div class="sec"><h3>Catálogo por rama <small>qué puedes fabricar, importar o no</small></h3>${RAMAS.map(([n,f])=>{const ks=Object.keys(UNITS).filter(f);return`<div class="row ixcat"><span><b>${n}</b></span><span class="chips" style="justify-content:flex-end">${ks.map(k=>{const o=ixOrderInfo(k,1),lock=UNITS[k].req&&!has(UNITS[k].req);const st=k==='icb'?(has('nuc')?'nac':'no'):o.err?(lock?'lock':'no'):o.src==='nac'?'nac':'imp';return`<span class="chip ixc-${st}" title="${esc(o.err||(o.src==='nac'?'fabricación nacional'+(o.scw?' · '+o.scw:''):'importado de '+nm(o.src)))}">${esc(UNITS[k].n.split(' ')[0])}${st==='imp'?' ↓':st==='lock'?' 🔒':st==='no'?' ✖':o.sc?' ⛓':''}</span>`}).join('')}</span></div>`}).join('')}<p class="note">↓ importado · ⛓ fabricado con acero o chips importados (más caro y lento) · 🔒 requiere tecnología · ✖ sin fábrica, sin materiales ni proveedor.</p></div>`;
+  blk+=`<div class="sec"><h3>Pedidos en curso <small>${q.length?`${q.length} · ${fmt(q.reduce((s,[x])=>s+ixQCost(x),0))} $`:'ninguno'}</small></h3>${q.length?q.sort((a,b)=>a[0].t-b[0].t).map(([x,i])=>{const t0=x.t0||UNITS[x.k].t,ref=ixQCost(x)*(.4+.45*x.t/t0);return`<div class="bq"><span class="bqi">${ixIsNac(x)?'🏭':fl(x.src)}</span><div style="flex:1;min-width:0"><b>${x.n} × ${UNITS[x.k].n}</b><small class="note" style="display:block">${ixIsNac(x)?'fabricación nacional':'comprado a '+esc(nm(x.src))} · ${fmt(ixQCost(x))} $</small><div class="ixtl">${Array.from({length:t0},(_,k)=>`<i class="${k<t0-x.t?'on':''}${k===t0-x.t?' cur':''}"></i>`).join('')}<span>${x.t} trim.</span></div></div><div class="ixqa"><button class="btn" data-ixcu="${i}" title="Cancelar: recuperas ${fmt(ref)} $">✖ ${fmt(ref)}</button></div></div>`}).join(''):'<p class="empty">No hay unidades en fabricación ni compras pendientes. Usa +1 / +5 en cada unidad.</p>'}</div>`;
   const obs=Object.keys(UNITS).filter(k=>(G.army.u[k]||0)>=1&&ixObs(k)>0);
   if(obs.length)blk+=`<div class="sec"><h3>Modernización <small>material obsoleto</small></h3>${obs.map(k=>`<div class="row"><span>${esc(UNITS[k].n)} <span class="note">· ${Math.floor(G.army.u[k])} uds · −${Math.round(ixObs(k)*100)}% de eficacia</span></span><button class="btn" data-ixmodz="${k}" ${G.pc<1?'disabled':''}>Modernizar · ${fmt(unitCost(k)*(G.army.u[k]||0)*.35)} $ · 1 PC</button></div>`).join('')}<p class="note">Cada 4 años el material envejece un 10% (hasta −30%) si no se moderniza.</p></div>`;
   if(X.exp.length)blk+=`<div class="sec"><h3>Pedidos de exportación <small>ingresos por armas · total ${fmt(X.stat.exp||0)} $</small></h3>${X.exp.map((o,i)=>`<div class="bq"><span class="bqi">${fl(o.c)}</span><div style="flex:1;min-width:0"><b>${esc(nm(o.c))}</b><small class="note" style="display:block">${o.n} × ${esc(UNITS[o.k].n)} · la oferta caduca en ${o.t-G.turn} trim.</small></div><div class="ixqa"><button class="btn pri" data-ixexp="${i}:1">Vender · ${fmt(o.v)} $</button><button class="btn" data-ixexp="${i}:0">Rechazar</button></div></div>`).join('')}</div>`;
   // insertar antes de las secciones de dominios (tras los KPIs / frentes)
   const mark='<div class="sec"><h3>Tierra';const p=h.indexOf(mark);if(p>0)h=h.slice(0,p)+blk+h.slice(p);else h=h.replace('<div class="sec"><h3>En formación</h3>',blk+'<div class="sec" style="display:none"><h3>En formación</h3>');
   // quitar el bloque antiguo "En formación" (sustituido por Pedidos en curso)
-  h=h.replace(/<div class="sec"><h3>En formación<\/h3>[\s\S]*?<\/div>\s*(?=<div class="sec"><h3>Guerras civiles)/,'');
+  h=h.replace(/<div class="sec"><h3>En formación(?: <small>[^<]*<\/small>)?<\/h3>[\s\S]*?<\/div>\s*(?=<div class="sec"><h3>Guerras civiles)/,'');
   // botones +1/+5: marcar las unidades que no puedes fabricar/comprar
-  h=h.replace(/<button class="btn" data-rec="([a-z]+):(\d+)"( disabled)?>/g,(m,k,n,dis)=>{if(dis&&(sup==='nac'||G.over||k==='icb'))return m;const o=ixOrderInfo(k,+n);if(dis&&o.err)return m;if(dis)return`<button class="btn" data-rec="${k}:${n}" title="Importado de ${esc(nm(o.src))}: ${fmt(o.cost)} $ · ${o.t} trim.">`;if(o.err)return`<button class="btn ixno" data-rec="${k}:${n}" title="${esc(o.err)}">`;return`<button class="btn" data-rec="${k}:${n}" title="${fmt(o.cost)} $ · ${o.t} trim.${o.src!=='nac'?' · comprado a '+esc(nm(o.src)):''}">`});
+  h=h.replace(/<button class="btn" data-rec="([a-z]+):(\d+)"( disabled)?>/g,(m,k,n,dis)=>{if(dis&&(sup==='nac'||G.over||k==='icb'))return m;const o=ixOrderInfo(k,+n);if(dis&&o.err)return m;if(dis)return`<button class="btn" data-rec="${k}:${n}" title="Importado de ${esc(nm(o.src))}: ${fmt(o.cost)} $ · ${o.t} trim.">`;if(o.err)return`<button class="btn ixno" data-rec="${k}:${n}" title="${esc(o.err)}">`;return`<button class="btn" data-rec="${k}:${n}" title="${fmt(o.cost)} $ · ${o.t} trim.${o.src!=='nac'?' · comprado a '+esc(nm(o.src)):''}${o.scw?' · '+esc(o.scw):''}">`});
   // licencias
   h=h.replace(/<div class="uacts">(<button class="btn" data-rec="([a-z]+):1"[^>]*>)/g,(m,b,k)=>{const cm=ixCanMake(k),lic=G.ix.lic[k]>G.turn;if(cm.ok&&!lic||UNITS[k].req&&!has(UNITS[k].req)||k==='icb')return m;return`<div class="uacts">${lic?`<span class="chip pos" title="Licencia de producción">📜 ${G.ix.lic[k]-G.turn} t.</span>`:`<button class="btn" data-ixlic="${k}" ${G.pc<2?'disabled':''} title="Licencia de producción 20 trim.: ${fmt(unitCost(k)*3)} $ + 2 PC">📜</button>`}${b}`});
   return h};
@@ -10802,9 +11082,9 @@ function ixCoTurn(){const X=ixG(),P=G.C[G.player];if(!X.wco)ixInitCos();const cy
   G.cos.forEach(co=>{if(co.emp==null){co.emp=Math.round(co.v*1.2+2);co.hq=ixHq(G.player,co.n);co.pl=[]}co.emp=Math.max(1,co.emp*(1+((G.C[G.player].lg??2)/800)));if(co.sub>0){co.sub--;co.v*=1.02}
     if(co.v>25&&(co.pl||[]).length<4&&Math.random()<.012&&!atWar(G.player).length){const tg=alive().filter(c=>c.id!==G.player&&c.rel>20&&c.stab>40&&!c.psanc&&!(co.pl||[]).some(p=>p.c===c.id));if(tg.length){const t=pick(tg);(co.pl=co.pl||[]).push({c:t.id,p:ixHq(t.id,co.n+t.id),t:G.turn,k:IXSECIND[co.s]||'logis'});t.rel=cl(t.rel+3,-100,100);t.gdp+=co.v*.01;log(`${co.n} abre una planta en ${nm(t.id)}.`)}}});
   X.wco.forEach(co=>{const c=G.C[co.c];if(!c||!OWN[co.c]?.length){co.dead=1;return}
-    const tilt={tec:.6,fin:.2,man:.1,ext:(G.cyc?cyc*.5:0),agr:-.1,ser:0}[co.s]||0;let g=((c.lg??2)+tilt+cyc*.4+R(-2.4,2.6))/400-(c.stab<30?.02:0)-(atWar(co.c).length?.015:0)-(c.psanc||c.sanc?.01:0);
+    const tilt={tec:.6,fin:.2,man:.1,ext:(G.cyc?cyc*.5:0),agr:-.1,ser:0}[co.s]||0;const osanc=G.org&&G.org.sanc&&G.org.sanc[co.c];let g=((c.lg??2)+tilt+cyc*.4+R(-2.4,2.6))/400-(c.stab<30?.02:0)-(atWar(co.c).length?.015:0)-(c.psanc||c.sanc?.01:0)-(osanc?.012:0);
     co.v=Math.max(.05,co.v*(1+g));co.emp=Math.max(.2,co.emp*(1+g*.4));
-    if(co.v<co.v0*.2&&Math.random()<.06&&!co.st){co.dead=1;if(c.gdp>400||co.v0>20)log(`Quiebra ${co.n} (${nm(co.c)}).`);co.pl.forEach(p=>{if(p.c===G.player)X.femp=Math.max(0,X.femp-p.emp)});return}
+    if(co.v<co.v0*.2&&Math.random()<.06&&!co.st){co.dead=1;if(c.gdp>400||co.v0>20)log(`Quiebra ${co.n} (${nm(co.c)}).`);ixBolsaDead(co.c,co.n,`${co.n} (${nm(co.c)}) se declara en quiebra: la acción se hunde.`);co.pl.forEach(p=>{if(p.c===G.player)X.femp=Math.max(0,X.femp-p.emp)});return}
     if(co.st&&c.gov==='D'&&Math.random()<.002){co.st=false;if(c.gdp>400)log(`${nm(co.c)} privatiza ${co.n}.`)}else if(!co.st&&c.gov==='A'&&Math.random()<.002){co.st=true;if(c.gdp>400)log(`${nm(co.c)} nacionaliza ${co.n}.`)}
     // fusiones (raras)
     if(!merged&&Math.random()<.0015&&co.v>5){const o=X.wco.find(x=>x!==co&&!x.dead&&x.c===co.c&&x.s===co.s&&x.v<co.v);if(o){o.dead=1;co.v+=o.v*.9;co.emp+=o.emp*.8;co.pl=co.pl.concat(o.pl).slice(0,8);merged=1;if(c.gdp>300)log(`Fusión en ${nm(co.c)}: ${co.n} absorbe a ${o.n}.`)}}
@@ -10814,13 +11094,24 @@ function ixCoTurn(){const X=ixG(),P=G.C[G.player];if(!X.wco)ixInitCos();const cy
       if(tgt){const emp=Math.round(Math.max(1,co.emp*.03)),p={c:tgt,p:ixHq(tgt,co.n+tgt),t:G.turn,k:IXSECIND[co.s]||'logis',emp};co.pl.push(p);if(tgt===G.player){X.femp+=emp;P.gdp+=co.v*.03;G.igm.ind+=1;G.igm.sin+=.5;log(`${co.n} (${nm(co.c)}) abre una planta en ${PROV[p.p]?.n||nm(G.player)}: ${emp} mil empleos.`);toast(`🏭 ${fl(co.c)} ${esc(co.n)} invierte en ${esc(PROV[p.p]?.n||nm(G.player))}`)}}}});
   X.wco=X.wco.filter(c=>!c.dead);
   // impuestos y empleo de las plantas extranjeras en tu país
-  const pl=ixPlantsIn(G.player);let tax=0,emp=0;pl.forEach(({co,p})=>{tax+=co.v*.0012*(1-inc*.3);emp+=p.emp||0});X.femp=emp;if(tax>0)recv(tax);X.stat.ftax=tax;
+  const pl=ixPlantsIn(G.player);let tax=0,emp=0;pl.forEach(({co,p})=>{const H=G.C[co.c],os=G.org&&G.org.sanc&&G.org.sanc[co.c];const blocked=H&&(H.psanc||H.sanc||enemyOfPlayer(co.c)||(os&&typeof orgIs==='function'&&orgIs(os.by,G.player)));
+    if(blocked){if(!p.frozen){p.frozen=G.turn;log(`Sanciones: la planta de ${co.n} (${nm(co.c)}) en ${PROV[p.p]?.n||''} queda congelada.`)}if(Math.random()<.12){co.pl.splice(co.pl.indexOf(p),1);log(`${co.n} cierra su planta de ${PROV[p.p]?.n||''} por las sanciones: ${p.emp||0} mil empleos perdidos.`);return}emp+=(p.emp||0)*.5;return}
+    delete p.frozen;tax+=co.v*.0012*(1-inc*.3);emp+=p.emp||0});X.femp=emp;if(tax>0)recv(tax);X.stat.ftax=tax;
+  // plantas de tus empresas en países que te sancionan o con los que estás en guerra
+  G.cos.forEach(co=>{if(!co.pl)return;co.pl=co.pl.filter(p=>{const H=G.C[p.c];if(H&&(H.psanc||enemyOfPlayer(p.c))&&Math.random()<.2){log(`${nm(p.c)} cierra la planta de ${co.n} en represalia.`);co.v*=.97;return false}return true})});
+  ixBolsaSync();
   if(inc>0)pay(P.gdp*.0004*inc);
   // lobby de las grandes empresas nacionales
   if(G.turn%6===0){const big=G.cos.filter(c=>!c.st).sort((a,b)=>b.v-a.v)[0];if(big&&big.v>P.gdp*.02&&Math.random()<.5){const ask=pick([['bajar impuestos',()=>G.laws.tax===0],['menos regulación ambiental',()=>G.laws.env===0],['más gasto en infraestructuras',()=>bldN('trade')>2]]);if(!ask[1]()){G.igm.ind-=.8;log(`${big.n} presiona al gobierno: pide ${ask[0]}.`)}}}
   // crecimiento de empleo privado nacional según crecimiento
   // ranking histórico
   if(G.turn%4===0){const top=ixAllCos().sort((a,b)=>b.v-a.v)[0];if(top)X.hist.push([G.turn,top.n,Math.round(top.v)]);X.hist=X.hist.slice(-20)}}
+// ---------- 6b. Bolsa (módulo Economía): las empresas grandes cotizan sin duplicarse ----------
+function ixBolsaSync(){if(!G.bolsa||typeof bzSub!=='function'||typeof BZ_SEC==='undefined')return 0;const B=G.bolsa,X=ixG(),seen=new Set(B.cos.map(x=>x.id));let added=0;
+  const add=(c,co,v)=>{const id=c+'|'+co.n;if(seen.has(id))return;seen.add(id);const k=bzSub(co.n,co.s),S=BZ_SEC[k]||BZ_SEC.ind,p0=+(10+(hash(co.n)%41)*6.3).toFixed(2);B.cos.push({id,c,n:co.n,s:co.s,k,p:p0,p0,h:[[p0,p0*1.01,p0*.99,p0]],sh:Math.max(1,Math.round(v*1000/p0)),st:!!co.st,per:S[4]*R(.85,1.2),dy:S[3]*R(.8,1.2),r:0,ry:0,ix:1});added++};
+  G.cos.forEach(co=>{if(!co.st&&!co.ipo&&co.v>=Math.max(3,G.C[G.player].gdp*.004))add(G.player,co,co.v)});
+  (X.wco||[]).forEach(co=>{if(co.v>=15&&!co.dead)add(co.c,co,co.v)});return added}
+function ixBolsaDead(c,n,txt){if(!G.bolsa)return;const x=G.bolsa.cos.find(y=>y.id===c+'|'+n&&!y.dead);if(x){x.dead=1;x.p*=.3;if(typeof bzNews==='function')bzNews(txt,x.id,-.7)}}
 function ixCoAct(a,i){const co=G.cos[i],P=G.C[G.player];if(!co||G.over)return;
   if(a==='sub'){if(G.pc<1)return;G.pc-=1;const c=co.v*.04;ixPay(c,'Subvención');co.sub=4;G.igm.ind+=2;log(`Subvención de ${fmt(c)} $ a ${co.n}.`);toast(`💶 ${esc(co.n)} recibe ${fmt(c)} $`)}
   if(a==='fine'){if(G.pc<1)return;G.pc-=1;const c=co.v*.03;recv(c);co.v*=.97;G.igm.ind-=2;G.igm.int+=1;G.appr+=.5;log(`Multa de ${fmt(c)} $ a ${co.n} por prácticas abusivas.`);toast(`⚖ Multa a ${esc(co.n)}: +${fmt(c)} $`)}
