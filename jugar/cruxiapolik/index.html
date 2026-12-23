@@ -6079,7 +6079,7 @@ function nextTurn(){
   SECT.forEach(([k])=>{const x=G.sec[k];if(x.inv>0){x.inv--;if(!x.inv)x.amt=0}});
   G.cos.forEach(c=>c.v*=G.ex[G.player]?1+G.ex[G.player].r/100*(.7+hash(c.n)%7/10):1+(e.g+R(-2,3))/400);
   if(G.tech.cur){G.tech.prog+=rp();const t=techById(G.tech.cur);if(G.tech.prog>=t[2]){G.tech.done.push(t[0]);log(`Investigación completada: ${t[1]}.`);const tf=TFX[t[0]];if(tf&&tf.ig)for(const k in tf.ig)G.igm[k]=(G.igm[k]||0)+tf.ig[k];if(tf&&tf.mil)G.C[G.player].mil=cl(G.C[G.player].mil+tf.mil,1,100);if(t[0]==='sst')alive().forEach(c=>{if(c.id!==G.player)c.rel=cl(c.rel+3,-100,100)});if(t[0]==='war')alive().forEach(c=>{if(c.id!==G.player)c.rel=cl(c.rel+5,-100,100)});G.tech.prog=0;G.tech.cur=nextInBranch(t[0])}}
-  G.army.q.forEach(q=>q.t--);G.army.q.filter(q=>q.t<=0).forEach(q=>{G.army.u[q.k]=(G.army.u[q.k]||0)+q.n;log(`${q.n} ${UNITS[q.k].n.toLowerCase()} listos para el servicio.`)});G.army.q=G.army.q.filter(q=>q.t>0);
+  G.army.q.forEach(q=>q.t--);G.army.q.filter(q=>q.t<=0).forEach(q=>{if(MODS.gain)MODS.gain(q.k,q.n);G.army.u[q.k]=(G.army.u[q.k]||0)+q.n;log(`${q.n} ${UNITS[q.k].n.toLowerCase()} listos para el servicio.`)});G.army.q=G.army.q.filter(q=>q.t>0);
   syncMil();
   alive().forEach(c=>{if(c.id===G.player)return;
     if(c.block>0)c.block--;if(c.nuk>0&&Math.random()<.25)c.nuk=Math.round(c.nuk*1.01);
@@ -7976,7 +7976,7 @@ function takePower(X,how){const old=G.player,P=G.C[X],m=G.me,civ=civInit();if(!P
   const auth=P.gov==='A';G.player=X;G.pb=P.bloc;G.pc=10;G.laws={eco:1,tax:1,com:1,nrg:1,env:1,soc:auth?0:1,hea:1,edu:1,pen:1,inm:1,rel:1,reg:auth?1:0,jud:auth?0:2,prs:auth?0:2,pol:auth?2:1,svc:auth?2:1};G.gb={exe:1,leg:1,jud:1};G.blds=[];G.bmode='est';G.igm={ind:0,mil:0,sin:0,tra:0,int:0};G.tech={done:[],cur:null,prog:0};G.army={u:{},q:[],dep:{}};G.pbonus=RES.map(()=>0);G.hist=[];G.pmod={izq:0,cizq:0,cen:0,cder:0,nac:0};G.appr=58;G.elecT=P.gov==='D'?G.turn+16:null;G.sec={};G.cos=[];G.cab=null;G.svc=null;G.crisis=null;G.fin=null;G.mk=null;G.q=[];G.orders=0;
   const party=m.party&&m.party!=='own'?m.party:toParty(P.lead.i);G.party=party;m.party=party;
   P.lead={...P.lead,n:m.name,t:auth?'Presidente':'Presidente',p:pName(party),i:party};
-  try{startArmy(P);initEconomy();initFin(P);rebuildOwn();mkInit();cabInit();svcTurn()}catch(e){console.warn(e)}
+  try{startArmy(P);if(MODS.armyReset)MODS.armyReset();initEconomy();initFin(P);rebuildOwn();mkInit();cabInit();svcTurn()}catch(e){console.warn(e)}
   Object.values(G.C).forEach(c=>{if(c.id!==X)c.rel=Math.round(cl(baseRel(c)+R(-15,15),-100,100))});if(G.C[old]){G.C[old].rel=civ.wanted?-40:35;G.C[old].trade=true}
   if(PORT.me){PORT[X]=PORT.me;delete PORT.me;try{localStorage.setItem('cx-portraits',JSON.stringify(PORT))}catch(e){}}
   m.st='gov';m.lead=true;m.lead0=null;civ.res=X;civ.resT=0;civ.car=null;civ.cand=null;civ.wanted=0;if(!civ.nat.includes(X))civ.nat.push(X);P.stab=cl(P.stab+4,0,100);
@@ -10947,9 +10947,19 @@ recruit=function(k,n){const P=G.C[G.player];if(!UNITS[k]||G.over)return;if(UNITS
 function ixCancelUnit(i){const q=G.army.q[i];if(!q)return;const t0=q.t0||UNITS[q.k].t,ref=ixQCost(q)*(.4+.45*q.t/t0);recv(ref);G.army.q.splice(i,1);log(`Pedido cancelado: ${q.n} ${UNITS[q.k].n.toLowerCase()} (recuperas ${fmt(ref)} $).`);toast(`✖ Pedido cancelado · ${fmt(ref)} $`);save();renderAll()}
 function ixLicense(k){const c=unitCost(k)*3;if(G.pc<2)return;G.pc-=2;ixPay(c,'Licencia');G.ix.lic[k]=G.turn+20;log(`Licencia de producción de ${UNITS[k].n.toLowerCase()} por 20 trimestres (${fmt(c)} $).`);save();renderAll()}
 // obsolescencia y modernización
-function ixObs(k){const X=G&&G.ix;if(!X)return 0;const g=X.gen[k]||0,w=Math.floor(G.turn/16);return Math.min(.3,Math.max(0,w-g)*.1)}
+// Cada tipo de arma guarda la generación media de sus unidades (1 generación = 16 turnos = 4 años)
+const ixW=()=>Math.floor(G.turn/16);
+const ixLag=k=>{const X=G&&G.ix;return X?Math.max(0,ixW()-(X.gen[k]||0)):0};
+function ixObs(k){const o=Math.min(.3,ixLag(k)*.1);return o<.005?0:o}
+// material nuevo: rejuvenece la media en proporción a las unidades que llegan
+MODS.gain=(k,add)=>{const X=ixG();if(!(add>0))return;const n=Math.max(0,G.army.u[k]||0),w=ixW(),g=n>0?(X.gen[k]||0):w;X.gen[k]=(g*n+w*add)/(n+add)};
+// ejército creado de cero (nuevo país): todo al día
+MODS.armyReset=()=>{const X=ixG();X.gen={};for(const k in UNITS)X.gen[k]=ixW();
+  // licencias, ofertas e industria de defensa son del país anterior: se rehacen para el nuevo
+  X.lic={};X.exp=[];X.sup='nac';X.def0=0;ixInitDefense()};
+const ixModCost=k=>unitCost(k)*(G.army.u[k]||0)*.35*Math.min(1,ixLag(k));
 const ixUM0=unitMult;unitMult=function(k){return ixUM0(k)*(1-ixObs(k))};
-function ixModernize(k){const n=G.army.u[k]||0,c=unitCost(k)*n*.35;if(G.pc<1||!ixObs(k))return;G.pc-=1;ixPay(c,'Modernización');G.ix.gen[k]=Math.floor(G.turn/16);log(`Modernización de ${UNITS[k].n.toLowerCase()}: ${fmt(c)} $.`);syncMil();save();renderAll()}
+function ixModernize(k){const c=ixModCost(k);if(G.pc<1||!ixObs(k))return;G.pc-=1;ixPay(c,'Modernización');G.ix.gen[k]=ixW();log(`Modernización de ${UNITS[k].n.toLowerCase()}: ${fmt(c)} $.`);syncMil();save();renderAll()}
 // exportación de armas
 function ixExportTurn(){const X=ixG(),P=G.C[G.player];X.exp=X.exp.filter(o=>o.t>G.turn);const doms=['L','A','S','T'].filter(d=>ixCapacity(d)>0);if(!doms.length||X.exp.length>=3||Math.random()>.3)return;
   const d=pick(doms),ks=Object.keys(UNITS).filter(k=>UNITS[k].k===d&&!UNITS[k].req&&k!=='icb'),k=pick(ks);const buyers=alive().filter(c=>c.id!==G.player&&c.rel>25&&!c.psanc&&!enemyOfPlayer(c.id)&&c.gdp>80);if(!buyers.length)return;const b=pick(buyers),n=1+Math.floor(Math.random()*4),v=unitCost(k)*n*1.3*(1+Math.min(.5,ixTechLevel(G.player)/20));
@@ -10978,7 +10988,7 @@ armyPanel=function(){let h=ixArmy0();const X=ixG(),P=G.C[G.player],sup=X.sup||'n
   blk+=`<div class="sec"><h3>Catálogo por rama <small>qué puedes fabricar, importar o no</small></h3>${RAMAS.map(([n,f])=>{const ks=Object.keys(UNITS).filter(f);return`<div class="row ixcat"><span><b>${n}</b></span><span class="chips" style="justify-content:flex-end">${ks.map(k=>{const o=ixOrderInfo(k,1),lock=UNITS[k].req&&!has(UNITS[k].req);const st=k==='icb'?(has('nuc')?'nac':'no'):o.err?(lock?'lock':'no'):o.src==='nac'?'nac':'imp';return`<span class="chip ixc-${st}" title="${esc(o.err||(o.src==='nac'?'fabricación nacional'+(o.scw?' · '+o.scw:''):'importado de '+nm(o.src)))}">${esc(UNITS[k].n.split(' ')[0])}${st==='imp'?' ↓':st==='lock'?' 🔒':st==='no'?' ✖':o.sc?' ⛓':''}</span>`}).join('')}</span></div>`}).join('')}<p class="note">↓ importado · ⛓ fabricado con acero o chips importados (más caro y lento) · 🔒 requiere tecnología · ✖ sin fábrica, sin materiales ni proveedor.</p></div>`;
   blk+=`<div class="sec"><h3>Pedidos en curso <small>${q.length?`${q.length} · ${fmt(q.reduce((s,[x])=>s+ixQCost(x),0))} $`:'ninguno'}</small></h3>${q.length?q.sort((a,b)=>a[0].t-b[0].t).map(([x,i])=>{const t0=x.t0||UNITS[x.k].t,ref=ixQCost(x)*(.4+.45*x.t/t0);return`<div class="bq"><span class="bqi">${ixIsNac(x)?'🏭':fl(x.src)}</span><div style="flex:1;min-width:0"><b>${x.n} × ${UNITS[x.k].n}</b><small class="note" style="display:block">${ixIsNac(x)?'fabricación nacional':'comprado a '+esc(nm(x.src))} · ${fmt(ixQCost(x))} $</small><div class="ixtl">${Array.from({length:t0},(_,k)=>`<i class="${k<t0-x.t?'on':''}${k===t0-x.t?' cur':''}"></i>`).join('')}<span>${x.t} trim.</span></div></div><div class="ixqa"><button class="btn" data-ixcu="${i}" title="Cancelar: recuperas ${fmt(ref)} $">✖ ${fmt(ref)}</button></div></div>`}).join(''):'<p class="empty">No hay unidades en fabricación ni compras pendientes. Usa +1 / +5 en cada unidad.</p>'}</div>`;
   const obs=Object.keys(UNITS).filter(k=>(G.army.u[k]||0)>=1&&ixObs(k)>0);
-  if(obs.length)blk+=`<div class="sec"><h3>Modernización <small>material obsoleto</small></h3>${obs.map(k=>`<div class="row"><span>${esc(UNITS[k].n)} <span class="note">· ${Math.floor(G.army.u[k])} uds · −${Math.round(ixObs(k)*100)}% de eficacia</span></span><button class="btn" data-ixmodz="${k}" ${G.pc<1?'disabled':''}>Modernizar · ${fmt(unitCost(k)*(G.army.u[k]||0)*.35)} $ · 1 PC</button></div>`).join('')}<p class="note">Cada 4 años el material envejece un 10% (hasta −30%) si no se moderniza.</p></div>`;
+  if(obs.length)blk+=`<div class="sec"><h3>Modernización <small>material obsoleto</small></h3>${obs.map(k=>`<div class="row"><span>${esc(UNITS[k].n)} <span class="note">· ${Math.floor(G.army.u[k])} uds · −${Math.round(ixObs(k)*100)}% de eficacia</span></span><button class="btn" data-ixmodz="${k}" ${G.pc<1?'disabled':''}>Modernizar · ${fmt(ixModCost(k))} $ · 1 PC</button></div>`).join('')}<p class="note">Cada 4 años el material envejece un 10% (hasta −30%) si no se moderniza.</p></div>`;
   if(X.exp.length)blk+=`<div class="sec"><h3>Pedidos de exportación <small>ingresos por armas · total ${fmt(X.stat.exp||0)} $</small></h3>${X.exp.map((o,i)=>`<div class="bq"><span class="bqi">${fl(o.c)}</span><div style="flex:1;min-width:0"><b>${esc(nm(o.c))}</b><small class="note" style="display:block">${o.n} × ${esc(UNITS[o.k].n)} · la oferta caduca en ${o.t-G.turn} trim.</small></div><div class="ixqa"><button class="btn pri" data-ixexp="${i}:1">Vender · ${fmt(o.v)} $</button><button class="btn" data-ixexp="${i}:0">Rechazar</button></div></div>`).join('')}</div>`;
   // insertar antes de las secciones de dominios (tras los KPIs / frentes)
   const mark='<div class="sec"><h3>Tierra';const p=h.indexOf(mark);if(p>0)h=h.slice(0,p)+blk+h.slice(p);else h=h.replace('<div class="sec"><h3>En formación</h3>',blk+'<div class="sec" style="display:none"><h3>En formación</h3>');
@@ -10989,6 +10999,21 @@ armyPanel=function(){let h=ixArmy0();const X=ixG(),P=G.C[G.player],sup=X.sup||'n
   // licencias
   h=h.replace(/<div class="uacts">(<button class="btn" data-rec="([a-z]+):1"[^>]*>)/g,(m,b,k)=>{const cm=ixCanMake(k),lic=G.ix.lic[k]>G.turn;if(cm.ok&&!lic||UNITS[k].req&&!has(UNITS[k].req)||k==='icb')return m;return`<div class="uacts">${lic?`<span class="chip pos" title="Licencia de producción">📜 ${G.ix.lic[k]-G.turn} t.</span>`:`<button class="btn" data-ixlic="${k}" ${G.pc<2?'disabled':''} title="Licencia de producción 20 trim.: ${fmt(unitCost(k)*3)} $ + 2 PC">📜</button>`}${b}`});
   return h};
+// ---------- Arsenal: inventario completo del ejército ----------
+function ixArsenal(){const P=G.C[G.player],ks=Object.keys(UNITS),have=k=>Math.floor(G.army.u[k]||0),inQ=k=>G.army.q.filter(q=>q.k===k);
+  const val=k=>unitCost(k)*have(k),tot=ks.reduce((s,k)=>s+have(k),0),v=ks.reduce((s,k)=>s+val(k),0),old=ks.reduce((s,k)=>s+(ixObs(k)?val(k):0),0),inc=G.army.q.reduce((s,q)=>s+q.n,0),next=16-G.turn%16;
+  let h=`<div class="kpi" style="grid-template-columns:repeat(4,1fr)"><div><b>${num(tot,0)}</b><small>Unidades en servicio</small></div><div><b>${fmt(v)} $</b><small>Valor del arsenal</small></div><div><b class="${old?'neg':'pos'}">${v?Math.round(old/v*100):0}%</b><small>Envejecido</small></div><div><b>${inc}</b><small>En camino</small></div></div>
+  <p class="note">Mantenimiento ${num(upkeep()/P.gdp*100,2)}% del PIB · el material pierde un 10% de eficacia por generación (cada 4 años, máximo −30%). Próximo cambio de generación en ${next} trim.</p>`;
+  let any=false;
+  ['L','A','S','T'].forEach(d=>{const list=ks.filter(k=>UNITS[k].k===d&&(have(k)>=1||inQ(k).length));if(!list.length)return;any=true;
+    h+=`<div class="sec"><h3>${DOM[d]} <small>${num(list.reduce((s,k)=>s+have(k),0),0)} uds · poder ${Math.round(domains()[d])}</small></h3>${list.map(k=>{const u=UNITS[k],n=have(k),o=ixObs(k),q=inQ(k),qn=q.reduce((s,x)=>s+x.n,0),eta=q.length?Math.min(...q.map(x=>x.t)):0,ord=k==='icb'?null:ixOrderInfo(k,1);
+      return`<div class="unit"><div class="ub">${ic(u.ic)}</div><div><b>${u.n}</b><small>Poder ${num(n*unitPow(k),1)} · mant. ${num(n*u.u,1)}${qn?` · +${qn} en camino (${eta} trim.)`:''}</small><small class="${o?'neg':'pos'}">${!n?'Aún sin unidades':o?`Envejecido: −${Math.round(o*100)}% de eficacia`:'Al día'}</small>${o&&n?`<button class="btn" data-ixmodz="${k}" ${G.pc<1||G.over?'disabled':''}>Modernizar · ${fmt(ixModCost(k))} $ · 1 PC</button>`:''}</div><div><div class="ucount">${n}</div><div class="uacts">${ord?`<button class="btn" data-rec="${k}:1" ${ord.err||G.over?'disabled':''} title="${esc(ord.err||fmt(ord.cost)+' $ · '+ord.t+' trim.')}">+1</button>`:''}<button class="btn" data-dis="${k}" ${n<1||G.over?'disabled':''} aria-label="Dar de baja">−</button></div></div></div>`}).join('')}</div>`});
+  if(!any)h+='<p class="empty">No tienes material militar. Haz tu primer pedido en la pestaña Mando.</p>';
+  return h}
+const ixArmy1=armyPanel;
+armyPanel=function(){const P=G.C[G.player];if(!sub.army)sub.army='mando';const tabs=subs('army',[['mando','Mando'],['ars','Arsenal']]);
+  if(sub.army==='ars')return head('Ejército',`Fuerza ${Math.round(P.mil)}/100 · arsenal`,tabs)+'<div class="pb">'+ixArsenal()+'</div>';
+  return ixArmy1().replace('<div class="pb">',tabs+'<div class="pb">')};
 // ---------- 5. Clics ----------
 MODS.panelClick.push((b,e)=>{const d=b.dataset;if(!G)return false;
   if(d.ixcancel!=null){ixCancelBld(+d.ixcancel);return true}if(d.ixfast!=null){bldFast(+d.ixfast);return true}if(d.ixclose!=null){ixCloseBld(+d.ixclose);return true}if(d.ixreopen!=null){ixReopen(+d.ixreopen);return true}if(d.ixmod!=null){ixModern(+d.ixmod);return true}
