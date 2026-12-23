@@ -3286,6 +3286,317 @@ function gfixTree(root){if(!root||!G||!G.p)return;const w=document.createTreeWal
 const _sh12=sheet;sheet=function(){const r=_sh12.apply(this,arguments);try{gfixTree(document.getElementById('shB'));gfixTree(document.getElementById('shT'))}catch(e){}return r};
 const _md12=modal;modal=function(){const r=_md12.apply(this,arguments);try{gfixTree(document.getElementById('modal'))}catch(e){}return r};
 (function(){const b=document.getElementById('shB');if(!b)return;new MutationObserver(ms=>{try{ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType===1)gfixTree(n);else if(n.nodeType===3&&n.nodeValue.indexOf('/')>-1){const v=gfix(n.nodeValue);if(v!==n.nodeValue)n.nodeValue=v}}))}catch(e){}}).observe(b,{childList:true,subtree:true})})();
+/* ext13: auditoria 4 agentes */
+(function(){
+// [A] Regla general de edad en romances: nunca un menor con un adulto; menores de 12 sin pareja
+const ROMR=['pareja','prometido','amante','sugar','sugarb'];
+const _mk13=mkPerson;mkPerson=function(o){const r=_mk13(o);const p=G&&G.p;
+  if(p&&p.alive!==false&&o&&ROMR.includes(o.role)&&p.age!=null){
+    if(p.age<12){r.role='amigo';r.age=cl(p.age+R(-1,1),1,11);r.job='Estudiante';r.rel=Math.min(r.rel||60,70)}
+    else if(p.age<18){r.age=cl(r.age,Math.max(12,p.age-2),Math.min(17,p.age+2));if(r.job)r.job='Estudiante';r.money=0}
+    else if(r.age<18)r.age=18}
+  return r};
+const ROM2=ROMR.concat(['conyuge']);
+function ageGuard(p){if(!p||!p.relations)return;p.relations.forEach(r=>{if(r.alive&&ROM2.includes(r.role)&&((p.age>=18)!==(r.age>=18)||p.age<12)){r.role='amigo';r.cohab=0;delete r.ld}})}
+const _rd13=render;render=function(){try{ageGuard(G&&G.p)}catch(e){}return _rd13.apply(this,arguments)};
+
+// [B] Lujo: comprobación de edad también en la función
+const _lx13=lxBuy;lxBuy=function(id){if(G.p.age<18)return 'Solo para adultos.';return _lx13(id)};
+
+// [C] Secundaria para adultos (quien dejó el instituto)
+const _ow13=openWork;openWork=function(){_ow13();const p=G.p,e=p.edu,b=document.getElementById('shB');if(!b)return;
+  b.querySelectorAll('button').forEach(x=>{if(/Preparar los exámenes finales|Ir de excursión de fin de curso/.test(x.innerText))x.remove()});
+  if(p.age>=18&&e.stage==='none'&&!e.sec){const c=Math.round(900*W());
+    b.insertAdjacentHTML('afterbegin',e.adSec?`<h5>🎒 Secundaria para adultos</h5><p class="mini">Te quedan ${e.adSec} año(s) para sacar el título.</p>`:
+      '<h5>🎒 Volver a estudiar</h5>'+xb('adsec','go','📘 Sacar la secundaria para adultos',`${fmt(c)} · 2 años`,p.money<c))}};
+window.addEventListener('click',ev=>{const t=ev.target.closest&&ev.target.closest('[data-x="adsec"]');if(!t||t.disabled)return;ev.stopImmediatePropagation();
+  const p=G.p,c=Math.round(900*W());if(p.money<c)return;spend(p,c);p.edu.adSec=2;feedback('Te matriculas en la escuela para adultos. En 2 años tendrás el título de secundaria.');render()},true);
+const _ey13=extYear;extYear=function(p){_ey13(p);const e=p.edu;if(e.adSec){e.adSec--;if(e.adSec<=0){delete e.adSec;e.sec=true;stat('smarts',4);addLog('🎓 ¡Consigues el título de secundaria! Ya puedes ir a la universidad.','good')}}};
+
+// [D] Notificaciones: máximo 2 y abajo, sin tapar el título ni la ✕
+const _fn13=flushNotifs;flushNotifs=function(){if(G._nq&&G._nq.length>2)G._nq=G._nq.slice(-2);return _fn13.apply(this,arguments)};
+document.head.insertAdjacentHTML('beforeend','<style>#nstack{top:auto!important;bottom:92px}</style>');
+
+// [E] Hermanos sin nombres repetidos
+const _nl13=newLife;newLife=function(o={}){_nl13(o);try{const p=G.p,seen=new Set([p.first]);
+  p.relations.filter(r=>['hermano','hermana'].includes(r.role)).forEach(r=>{let n=0;while(seen.has(r.first)&&n++<8)r.first=_mk13({sex:r.sex,age:r.age,role:'amigo'}).first;seen.add(r.first)})}catch(e){}};
+})();
+(function(){
+const PR=['pareja','prometido','conyuge'],KIDS=['hijo','hija'],GK=['nieto','nieta'],PAR=['padre','madre'];
+const ev=id=>EVENTS.find(e=>e.id===id);
+const patch=(id,o)=>{const e=ev(id);if(e)Object.assign(e,o(e))};
+const andCond=(id,fn)=>patch(id,e=>{const c=e.cond;return{cond:p=>fn(p)&&(!c||c(p))}});
+
+// 1. edades de pareja: adulto solo con adultos; menor solo con menores de su edad
+const ROM=PR.concat(['amante','sugar','sugarb']);const fixPairs=p=>p.relations.forEach(r=>{if(r.alive&&ROM.includes(r.role)&&((p.age>=18)!==(r.age>=18))){r.role='amigo';r.cohab=0;addLog(`${r.first} y tú decidís quedar solo como amigos.`)}});
+
+// 2. vasectomía / ligadura de verdad
+const _hb=haveBaby;haveBaby=function(p){const x=partner();if(p.flags.sterile&&x&&x.sex!==p.sex)return 'Te operaste para no tener hijos biológicos: no habrá embarazo.';return _hb(p)};
+const _pg=pregnant;pregnant=function(p,r,c){return p.flags.sterile?false:_pg(p,r,c)};
+andCond('bebe',p=>{const x=partner();return !!x&&!(p.flags.sterile&&x.sex!==p.sex)&&x.age<=55&&!(x.sex!==p.sex&&(p.sex==='F'?p:x).age>45)});
+
+// 3. continuar como hijo/a: sus hijos (tus nietos) siguen siendo sus hijos
+const _ca=continueAs;continueAs=function(k,inh){const old=G.p.relations.slice();_ca(k,inh);const p=G.p;
+  old.filter(n=>GK.includes(n.role)&&n.of===k.id).forEach(n=>{const h=Object.assign({},n,{role:n.sex==='F'?'hija':'hijo',rel:R(70,95),city:p.city,country:p.country});delete h.of;delete h.away;p.relations.push(h)});save();render()};
+
+// 4. custodia: no pagar manutención doble por hijos que no viven contigo
+const _ex=expensesYear;expensesYear=function(p){_ex(p);const all=rel(KIDS).filter(k=>k.age<18),aw=all.filter(k=>k.away).length;
+  if(aw&&G.fin.exp['Hijos']){G.fin.exp['Hijos']=Math.round(G.fin.exp['Hijos']*(all.length-aw)/all.length);if(!G.fin.exp['Hijos'])delete G.fin.exp['Hijos']}};
+
+// 5. boda por evento: respeta la ley, la edad y el bolsillo
+andCond('boda',p=>{const x=partner();return !!x&&x.age>=18&&!(x.sex===p.sex&&!law()[4])});
+patch('boda',e=>({choices:[{t:'¡Sí, quiero!',f:p=>{const x=partner(),m=p.money,big=m>=12000*W();marry(p);if(!big){p.money=m;spend(p,Math.round(3000*W()))}x.cohab=1;x.wed=big?'por la iglesia':'civil';return big?'¡Os casáis en una boda preciosa!':'Os casáis en el juzgado, algo sencillo y muy bonito.'}},e.choices[1]]}));
+
+// 6. eventos que exigen colegio o padres vivos
+const inSchool=p=>['pri','sec'].includes(p.edu.stage);
+andCond('empujon',inSchool);andCond('amigocole',inSchool);
+andCond('rabieta',p=>rel(PAR).length>0);andCond('cumpleanos',p=>rel(PAR).length>0);
+andCond('primerapalabra',p=>rel('padre').length>0&&rel('madre').length>0);
+andCond('padreenfermo',p=>p.age>=18);
+patch('padreenfermo',e=>({choices:e.choices.map(c=>({t:c.t,f:p=>{const x=G._tmp,r=c.f(p);x.hmod=Math.max(-.05,Math.min(.08,x.hmod||0));return r}}))}));
+patch('accidente',()=>({auto:p=>{stat('health',-R(8,20));return p.age>=65?'Te caes en la bañera. Susto y varios moratones.':p.age>=40?'Te haces daño haciendo bricolaje. Varios puntos de sutura.':'Sufres un accidente con el patinete. Varios puntos de sutura.'}}));
+
+// 7. amigos: no se mudan ni se casan una y otra vez
+const movers=()=>rel('amigo').filter(r=>r.rel>65&&!r.moved);
+patch('mejoramigoseva',e=>({cond:p=>movers().length>0,text:p=>{G._tmp=movers().sort((a,b)=>b.rel-a.rel)[0];return `${G._tmp.first} te cuenta que se muda a otra ciudad. 😢`},
+  choices:e.choices.map(c=>({t:c.t,f:p=>{const x=G._tmp;x.moved=1;x.city=pick(ctry(p.country)[5].filter(z=>z!==p.city));return c.f(p)}}))}));
+const singles=()=>rel('amigo').filter(r=>!r.wedDone&&r.age>=20);
+patch('bodaamigo',e=>({cond:p=>singles().length>0,text:p=>{G._tmp=pick(singles());G._tmp.wedDone=1;G._tmp.relst='Casado/a';return `${G._tmp.first} se casa y te pide que seas su testigo de boda. 💒`}}));
+
+// 8. romance secreto con profesor/a no desaparece al graduarte
+const _sp=schoolPeople;schoolPeople=function(p){p.relations.filter(r=>r.alive&&r.role==='profesor'&&r.secret).forEach(r=>{r.secret=0;r.role=partner()?'ex':'pareja';addLog(r.role==='pareja'?`💑 Ya sin aulas de por medio, ${r.first} y tú podéis salir abiertamente.`:`${r.first} y tú lo dejáis al terminar el curso.`)});return _sp(p)};
+
+// 9. oficios que envejecen
+function ageJobs(p){p.relations.forEach(r=>{if(!r.alive||!r.job||r.monarch||r.royal||['sugar','profesor'].includes(r.role))return;
+  if(r.age>=25&&/^Estudiante/.test(r.job))r.job=ttl(pick(JOBS)[6][0],r);
+  else if(r.age>=67&&!/Jubilad|Sigue/.test(r.job))r.job=ch(.9)?(r.sex==='F'?'Jubilada':'Jubilado'):'Sigue trabajando'})}
+
+// 10. esperanza de vida según la especie
+const LIFE={Perro:[10,17],Gato:[13,20],Conejo:[8,13],Loro:[35,60],'Hámster':[2,4],Tortuga:[40,80]};
+const _ey=extYear;extYear=function(p){_ey(p);fixPairs(p);ageJobs(p);p.pets.forEach(pt=>{pt._a=pt.age;pt.age=-100})};
+const _qe=queueEvents;queueEvents=function(p){p.pets.forEach(pt=>{if(pt._a==null)return;pt.age=pt._a+1;delete pt._a;const L=LIFE[pt.kind]||[10,17];
+  if(pt.age>=R(L[0],L[1])){pt.dead=true;addLog(`Tu ${pt.kind.toLowerCase()} ${pt.name} ha muerto de viejo. Lo echarás de menos.`,'bad');stat('happy',-R(5,12))}});p.pets=p.pets.filter(x=>!x.dead);_qe(p)};
+
+// 11. con bebés no se discute ni se charla
+const _op=openPerson;openPerson=function(id){_op(id);const r=G.p.relations.find(x=>x.id==id);if(!r)return;
+  const rm=a=>document.querySelectorAll(`#shB [data-v="${r.id}|${a}"]`).forEach(e=>e.remove());if(r.age<4){rm('argue');if(r.age<2)rm('talk')}};
+
+// 12. eventos nuevos
+const sib=()=>rel(['hermano','hermana']).filter(s=>s.age>=18);
+const oldPar=()=>rel(PAR).filter(r=>r.age>=78);
+const grown=()=>rel(KIDS).filter(k=>k.age>=22&&k.age<=34&&!k.backHome);
+const smallGK=()=>rel(GK).filter(k=>k.age<=10);
+const lost=()=>rel('amigo').filter(r=>r.rel<45);
+EVENTS.push(
+ {id:'hermanoayuda',min:22,max:75,w:2,cd:8,cond:p=>sib().length>0&&p.money>1000*W(),text:p=>{G._tmp=pick(sib());G._amt=Math.round(Math.min(p.money*.5,R(500,4000)*W()));return `Tu ${roleName(G._tmp).toLowerCase()} ${G._tmp.first} lo está pasando mal y necesita ${fmt(G._amt)}.`},choices:[
+  {t:'Ayudarle',f:p=>{spend(p,G._amt);G._tmp.rel=cl(G._tmp.rel+18);p.karma=cl(p.karma+4);return `${G._tmp.first} no olvidará este gesto.`}},
+  {t:'Ofrecer solo apoyo moral',f:p=>{G._tmp.rel=cl(G._tmp.rel+2);return 'Habláis durante horas. Algo ayuda.'}},
+  {t:'Negarte',f:p=>{G._tmp.rel=cl(G._tmp.rel-20);return `${G._tmp.first} se siente abandonado/a.`}}]},
+ {id:'cuidarpadres',min:35,max:70,w:3,cd:10,cond:p=>oldPar().length>0,text:p=>{G._tmp=pick(oldPar());return `${G._tmp.first}, tu ${roleName(G._tmp).toLowerCase()}, ya no puede vivir sin ayuda.`},choices:[
+  {t:'Cuidarle en casa',f:p=>{G._tmp.rel=cl(G._tmp.rel+20);G._tmp.city=p.city;stat('happy',-6);stat('health',-3);p.karma=cl(p.karma+8);return 'Es agotador, pero compartís momentos que no volverán.'}},
+  {t:'Pagar una residencia',f:p=>{spend(p,Math.round(9000*W()));G._tmp.rel=cl(G._tmp.rel+3);return 'Está bien atendido/a y le visitas los domingos.'}},
+  {t:'Que se ocupen otros',f:p=>{G._tmp.rel=cl(G._tmp.rel-20);p.karma=cl(p.karma-6);return 'La familia no te lo perdona fácilmente.'}}]},
+ {id:'terapiapareja',min:22,max:80,w:3,cd:6,cond:p=>{const x=partner();return !!x&&x.rel<55&&p.age>=18&&x.age>=18},text:p=>`Últimamente ${partner().first} y tú discutís por todo.`,choices:[
+  {t:'Ir a terapia de pareja',f:p=>{spend(p,Math.round(600*W()));const x=partner();if(ch(.7)){x.rel=cl(x.rel+22);return 'Aprendéis a escucharos otra vez.'}x.rel=cl(x.rel+3);return 'Ayuda poco, pero al menos lo intentáis.'}},
+  {t:'Hablarlo en casa',f:p=>{const x=partner(),d=R(-6,14);x.rel=cl(x.rel+d);return d>0?'La conversación os acerca.':'Acabáis peor que antes.'}},
+  {t:'Dejar pasar el tiempo',f:p=>{partner().rel=cl(partner().rel-8);return 'El silencio pesa cada vez más.'}}]},
+ {id:'hijovuelve',min:42,max:75,w:2,cd:8,cond:p=>grown().length>0,text:p=>{G._tmp=pick(grown());return `${G._tmp.first}, con ${G._tmp.age} años, se ha quedado sin piso y pide volver a casa.`},choices:[
+  {t:'Las puertas están abiertas',f:p=>{G._tmp.backHome=1;G._tmp.rel=cl(G._tmp.rel+12);G._tmp.city=p.city;spend(p,Math.round(1800*W()));return 'La casa vuelve a llenarse de ruido.'}},
+  {t:'Ayudar con dinero para un alquiler',f:p=>{spend(p,Math.round(3000*W()));G._tmp.rel=cl(G._tmp.rel+7);return 'Encuentra un sitio propio.'}},
+  {t:'Tiene que espabilar',f:p=>{G._tmp.rel=cl(G._tmp.rel-15);return `${G._tmp.first} se marcha dolido/a.`}}]},
+ {id:'cuidarnietos',min:45,max:90,w:3,cd:4,cond:p=>smallGK().length>0,text:p=>{G._tmp=pick(smallGK());return `Te piden que cuides a ${G._tmp.first} (${G._tmp.age} años) este verano.`},choices:[
+  {t:'¡Encantado/a!',f:p=>{G._tmp.rel=cl(G._tmp.rel+15);stat('happy',10);stat('health',-2);return 'Parque, cuentos y helados. Un verano inolvidable.'}},
+  {t:'Este año no puedo',f:p=>{G._tmp.rel=cl(G._tmp.rel-6);return 'Buscan otra solución.'}}]},
+ {id:'reencuentro',min:25,max:80,w:2,cd:7,cond:p=>lost().length>0,text:p=>{G._tmp=pick(lost());return `Te cruzas por casualidad con ${G._tmp.first}. Hacía siglos que no hablabais.`},choices:[
+  {t:'Quedar para un café',f:p=>{G._tmp.rel=cl(G._tmp.rel+25);stat('happy',7);return 'Os reís como si no hubiera pasado el tiempo.'}},
+  {t:'Saludar y seguir',f:p=>{G._tmp.rel=cl(G._tmp.rel-3);return '«A ver si quedamos»… y no quedáis.'}}]},
+ {id:'cenafamilia',min:18,max:80,w:2,cd:5,cond:p=>rel(PAR.concat(['hermano','hermana'])).length>0,text:p=>'La familia organiza una gran cena de fin de año.',choices:[
+  {t:'Ir',f:p=>{rel(PAR.concat(['hermano','hermana','abuelo','abuela'])).forEach(r=>r.rel=cl(r.rel+7));stat('happy',6);return 'Sobremesa eterna, fotos y risas.'}},
+  {t:'Ir y sacar el tema de la política',f:p=>{rel(PAR.concat(['hermano','hermana'])).forEach(r=>r.rel=cl(r.rel+R(-10,4)));return 'La cena acaba a gritos.'}},
+  {t:'Quedarte en casa',f:p=>{rel(PAR.concat(['hermano','hermana'])).forEach(r=>r.rel=cl(r.rel-6));return 'Te echan de menos… y te lo recuerdan.'}}]},
+ {id:'chequeo',min:45,max:95,w:2,cd:5,text:p=>'Te toca el chequeo médico preventivo.',choices:[
+  {t:'Hacérmelo',f:p=>{spend(p,Math.round(150*W()));stat('health',R(3,7));return 'Detectan a tiempo un par de cosas y las corriges.'}},
+  {t:'Ya iré otro año',f:p=>{stat('happy',1);if(ch(.25)){stat('health',-R(5,10));return 'Meses después pagas el descuido con un buen susto.'}return 'De momento, todo sigue igual.'}}]}
+);
+
+// 13. enfriamiento: ningún evento se repite demasiado
+const CD={cartera:15,mascotacalle:12,voluntario:10,horasextra:6,rabieta:2,padreenfermo:8,amigocole:3,accidente:12,bodaamigo:6,atraco:12,loteriaregalo:10,herenciatio:30,fiesta:3,empujon:3,robocasa:15,mascotaenferma:5,aniversario:3,compaprestamo:6,examen:2,cumpleanos:3,ascensooferta:6,viral:8,loteriagrande:99,cigarro:3,mejoramigoseva:8,inundacion:10,cocheaveria:4};
+const ONCE=['herenciatio','loteriagrande'];
+EVENTS.forEach(e=>{const cd=ONCE.includes(e.id)?999:(e.cd||CD[e.id]);if(!cd)return;const c=e.cond,t=e.text,a=e.auto;
+  const mark=()=>{(G.p.evh=G.p.evh||{})[e.id]=G.p.age};
+  e.cond=p=>p.age-((p.evh||{})[e.id]??-999)>=cd&&(!c||c(p));
+  if(t)e.text=p=>{const s=t(p);mark();return s};
+  if(a)e.auto=p=>{mark();return a(p)}});
+// herencia de un tío: una sola vez y no con 90 años
+const h=ev('herenciatio');if(h)h.max=65;
+// 14. la pareja que ya no te quiere te deja; no nace un bebé de una madre fallecida
+const _ey2=extYear;extYear=function(p){_ey2(p);const x=partner();if(x&&x.rel<15&&p.age>=12&&ch(.45)){const n=x.first,m=x.role==='conyuge';breakUp(p,true);addLog(m?`💔 ${n} pide el divorcio: hace tiempo que lo vuestro estaba roto.`:`💔 ${n} te deja: ya no siente lo mismo.`,'bad')}};
+const _au=ageUp;ageUp=function(){const p=G&&G.p;if(p&&p.flags.preg&&p.sex==='M'){const x=p.relations.find(r=>r.id===p.flags.preg);if(x&&!x.alive)p.flags.preg=0}return _au.apply(this,arguments)};
+})();
+(function(){
+// ===== ext13: correcciones de economía, cárcel y explotaciones =====
+// [1] Lotería con esperanza negativa y precio según país
+A.lot=p=>{const w=W(),c=Math.max(1,Math.round(5*w));spend(p,c);const r=Math.random();
+  if(r<1/8e6){const m=Math.round(R(1,30)*1e6*w);p.money+=m;stat('happy',40);return `¡¡¡TE HA TOCADO EL BOTE!!! ${fmt(m)}`}
+  if(r<.05){const m=Math.max(1,Math.round(R(2,30)*w));p.money+=m;return `Premio pequeño: ${fmt(m)}.`}return 'No te ha tocado nada.'};
+{const a=ACTS.flatMap(s=>s[1]).find(x=>x[0]==='lot');if(a)a[4]=()=>fmt(Math.max(1,Math.round(5*W())))}
+
+// [2][4] Bolsa (venta con W) y OPA (sin beneficio instantáneo, 1/año)
+const _x13pw=pwAct;pwAct=function(op,v){const p=G.p,w=W();
+  if(op==='stock'){const s=STOCKS.find(x=>x[0]===v),q=mktS()[v],u=p.port[v]||0;
+    if(u){const val=Math.round(u*q.p*w*.99);p.money+=val;delete p.port[v];return `Vendes tus acciones de ${s[1]} por ${fmt(val)}.`}
+    if(p.money<1000)return 'No tienes suficiente dinero para invertir.'}
+  if(op==='takeover'){if(used('pwtake'))return 'Ya lanzaste una OPA este año.';if(p.money<Math.round(5e6*w))return 'No tienes suficiente dinero.'}
+  const t=_x13pw(op,v);
+  if(op==='takeover'){markUsed('pwtake');const b=p.biz[p.biz.length-1];b.value=Math.round(b.cost*.85)}
+  return t};
+
+// [3][9] Mejoras nunca revalorizan más de lo que cuestan; comisión de venta; coche financiado
+const _x13as=asAct;asAct=function(op,i,x){const p=G.p,a=p.assets[+i];if(!a)return _x13as(op,i,x);
+  const v0=a.value,m0=p.money,type=a.type,name=a.name,gross=Math.round(a.value*(.75+(a.cond==null?100:a.cond)/400));
+  const t=_x13as(op,i,x);
+  if(op==='upg'&&a.value>v0){const spent=m0-p.money;a.value=v0+Math.min(a.value-v0,Math.max(0,Math.round(spent*.8)))}
+  if(op==='sell'&&!p.assets.includes(a)){p.money-=Math.round(gross*(type==='h'?.08:.1));
+    if(type==='c'&&p.cfin&&p.cfin.name===name){const debt=Math.round(p.cfin.pay*p.cfin.left/1.12);p.money-=debt;p.cfin=null;return `${t} Pagas la comisión y cancelas la financiación (${fmt(debt)}).`}
+    return `${t} (menos comisiones e impuestos de venta)`}
+  return t};
+const _x13ey=extYear;extYear=function(p){const pay=p.cfin?p.cfin.pay:0;_x13ey(p);
+  if(pay)finExp('Financiación del coche',pay-Math.round(pay/1.25));
+  // [10] seguidores: el móvil ya no multiplica exponencialmente
+  const f=p.phone?1+(p.phone.tier-2)*.08:.75,g=p.phone?1+(p.phone.tier-2)*.01:.95;
+  Object.values(p.social||{}).forEach(a=>a.followers=Math.round(a.followers/f*g))};
+
+// [5][7] La cárcel bloquea de verdad
+const X13_BLOCK=new Set('playpack careers spj party spa jact maf pw roy lx2 gang crime launder flee use lxbuy carfin loan2 cast fam sp2 sg sf sx post podnew podx strnew strx labx labsign stx stsign stoffers sign tryout tryopen teamact transfer ten trn sch prof mus proj projopen bud budopen govarea govdo polrun sugarfind sug affpick aff uact testdrive'.split(' '));
+window.addEventListener('click',ev=>{const p=G&&G.p;if(!p)return;
+  if(G._trial&&ev.target.closest&&ev.target.closest('#shX')){ev.stopImmediatePropagation();ev.preventDefault();toast('Tienes que elegir abogado: no puedes marcharte del juicio.');return}
+  if(!(p.prison>0))return;const b=ev.target.closest&&ev.target.closest('[data-x],[data-a]');if(!b)return;const x=b.dataset.x,a=b.dataset.a,v=b.dataset.v||'';
+  if((x&&X13_BLOCK.has(x))||(x==='biz'&&!/^(sell|mgr)/.test(v))||(x==='as'&&!/^(sell|rent)/.test(v))||(x==='cry'&&!v.startsWith('sell'))||['buy','mort','famepick','apply'].includes(a)){
+    ev.stopImmediatePropagation();ev.preventDefault();toast('🔒 No puedes hacer eso desde la prisión.')}},true);
+// [7] Juicio pendiente: si pasa el año sin elegir, abogado de oficio
+const _x13au=ageUp;ageUp=function(){if(G._trial){const t=trialAct('pub');if(t)addLog(t)}return _x13au.apply(this,arguments)};
+
+// [6][12] En prisión las deudas siguen corriendo; la quiebra liquida inversiones
+function x13Liquidate(p){const w=W();let got=0;
+  if(p.crypto){got+=Math.round(coinVal(p)*.99);p.crypto={};p.cryBasis={}}
+  if(p.port){const m=mktS();Object.keys(p.port).forEach(k=>got+=Math.round(p.port[k]*m[k].p*w*.99));p.port={}}
+  (p.biz||[]).filter(b=>!b.front).forEach(b=>got+=Math.round(b.value*.8));if(p.biz)p.biz=p.biz.filter(b=>b.front);
+  return got}
+const _x13st=settleYear;settleYear=function(p){
+  if(p.prison>0){
+    if(p.mortgage){const m=p.mortgage,int=m.left*m.rate,pay=Math.min(m.pay,m.left+int);m.left=Math.max(0,m.left+int-pay);finExp('Hipoteca',pay);if(m.left<1)p.mortgage=null}
+    if(p.loan2){const L=p.loan2,int=L.left*L.rate,pay=Math.min(L.left+int,L.pay);L.left=Math.max(0,L.left+int-pay);finExp('Préstamo personal',pay);if(L.left<1)p.loan2=null}
+    if(p.cfin){finExp('Financiación del coche',p.cfin.pay);if(--p.cfin.left<=0)p.cfin=null}
+    if(p.biz&&p.biz.length)bizYear(p)}
+  if(p.money<-30000*W()){const g=x13Liquidate(p);if(g){p.money+=g;addLog(`🏦 Liquidas inversiones y empresas para pagar deudas: ${fmt(g)}.`,'bad')}}
+  const b0=p.flags.bankrupt||0;_x13st(p);
+  if((p.flags.bankrupt||0)>b0){x13Liquidate(p);if(p.luxe){p.luxe.art=[];p.luxe.items=[]}}};
+
+// [8] Cripto: misma divisa al comprar, mostrar y vender
+coinVal=function(p){const m=mkt(),w=W();return COINS.reduce((s,c)=>s+((p.crypto||{})[c[0]]||0)*m[c[0]].p*w,0)};
+cryAct=function(op,id,amt){const p=XP(),q=mkt()[id],c=COINS.find(x=>x[0]===id),w=W();p.flags.cryV2=1;p.cryBasis=p.cryBasis||{};
+  if(op==='buy'){amt=+amt;if(amt<=0||amt>p.money)return '';p.money-=amt;p.cryBasis[id]=(p.cryBasis[id]||0)+amt;p.crypto[id]=(p.crypto[id]||0)+amt/(q.p*w)*.99;stat('happy',2);return `Compras ${fmt(amt)} en ${c[1]} (comisión 1%). ¡Hodl!`}
+  const basis=p.cryBasis[id]||0,v0=Math.round((p.crypto[id]||0)*q.p*w*.99),tx=Math.round(Math.max(0,v0-basis)*.2);delete p.cryBasis[id];p.money+=v0-tx;p.crypto[id]=0;return `Vendes todos tus ${c[1]} por ${fmt(v0)}${tx?` y pagas ${fmt(tx)} de impuesto sobre la ganancia`:''}.`};
+
+// [11] Vender una tapadera la quita del blanqueo (y se malvende)
+const _x13bz=bizAct;bizAct=function(op,v){const p=G.p,b=op==='sell'&&(p.biz||[])[+v];
+  if(b&&b.front){const f=FRONTS.find(x=>b.name.startsWith(x[2]));if(f&&p.fam)p.fam.fronts=p.fam.fronts.filter(k=>k!==f[0]);b.value=Math.round(b.cost*.6)}
+  return _x13bz(op,v)};
+
+// [13] La mafia exige pagar
+const _x13mf=mafAct;mafAct=function(op,v){const p=G.p,w=W(),c={recruit:20000,loyal:15000,judge:300000,cops:200000}[op];
+  if(c&&p.money<Math.round(c*w))return 'No tienes suficiente dinero.';
+  if(op==='found'&&p.money+crim().dirty<250000*w)return 'Necesitas más dinero para fundar tu familia.';
+  return _x13mf(op,v)};
+
+// [14] Clubs sin fama infinita; joyas vendibles y en el patrimonio
+const _x13lx=luxeAct;luxeAct=function(op,v){const p=G.p,l=p.luxe;
+  if(op==='selljewel'&&l){const s=Math.round(l.items.reduce((a,i)=>a+i.v,0)*.6);p.money+=s;l.items=[];return `Vendes tus joyas y vestidos por ${fmt(s)}.`}
+  if(!l)return _x13lx(op,v);l.once=l.once||{};const k=op+v,first=!l.once[k],f0=p.fame,h0=p.st.happy;
+  const joining=(op==='club'&&!l.clubs.includes(v))||(op==='staff'&&!l.staff.includes(v));
+  const t=_x13lx(op,v);if(joining){if(!first){p.fame=f0;p.st.happy=h0}l.once[k]=1}return t};
+const _x13ol=openLuxe;openLuxe=function(){_x13ol();const l=G.p.luxe;if(l&&l.items&&l.items.length)document.getElementById('shB').insertAdjacentHTML('beforeend',xb('lx2','selljewel|0','💍 Vender joyas y alta costura',`~${fmt(l.items.reduce((a,i)=>a+i.v,0)*.6)}`))};
+const _x13nw=netWorth;netWorth=function(p){const l=p.luxe;
+  return _x13nw(p)+(l?[...(l.items||[]),...(l.art||[])].reduce((s,i)=>s+i.v,0):0)};
+// [15] Lujo con precio según país (igual que los coches)
+const x13Lux=()=>LUXV.forEach(v=>{v.usd=v.usd||v[3];v[3]=Math.round(v.usd*Math.pow(W(),.4))});
+const _x13ox=openLux;openLux=function(){x13Lux();return _x13ox()};
+const _x13lb=lxBuy;lxBuy=function(id){x13Lux();return _x13lb(id)};
+})();
+/* ===== ext13 · CARRERAS Y PROFESIONES (auditoría) ===== */
+(function(){
+const R13=(t,back)=>{if(!t)return;addLog(t);save();render();feedback(t);if(back)back()};
+const isFameJob=j=>j&&(j.special||j.career||j.fame);
+
+/* [1] Contrato con productora: exclusiva incompatible con otro empleo y penalización real */
+const _oso13=openStudioOffers;openStudioOffers=function(){const p=G.p,j=p.job;
+  if(j&&!j.career&&!j.fame&&!j.teen){markUsed('stoff');sheet('🤝 Ofertas de productoras',`<p class="note">Un contrato en exclusiva de varias películas es un trabajo a tiempo completo. Con tu empleo de ${esc(ttl(j.title,p))} no puedes firmarlo: deja tu trabajo o dedícate a una carrera artística.</p>`);return}
+  return _oso13.apply(this,arguments)};
+const _sts13=stSign;stSign=function(i){const o=G._soff&&G._soff[+i];const t=_sts13.apply(this,arguments);if(o&&G.p.sdeal)G.p.sdeal.tot=o.owed;return t};
+const _sty13=studioYear;studioYear=function(p){const d=p.sdeal;
+  if(d&&d.left<=1&&d.owed>0){const tot=d.tot||d.owed,base=Math.round(d.fee*.4*d.owed),fair=Math.round(d.fee*(d.yrs||1)*(d.owed/tot)*1.1);
+    if(fair>base)finExp('Devolución del contrato (películas no rodadas)',fair-base)}
+  return _sty13.apply(this,arguments)};
+/* si aceptas otro empleo con una exclusiva activa, la productora rescinde y reclama */
+const _jyS13=jobYear;jobYear=function(p){const d=p.sdeal,j=p.job;if(d&&j&&!j.career&&!j.fame&&!j.teen){const S=STUDIOS.find(s=>s[0]===d.st);const fine=Math.round(d.fee*.5*Math.max(1,d.owed));finExp('Incumplimiento de exclusiva',fine);p.sdeal=null;addLog(`⚖️ ${S?S[1]:'La productora'} rescinde tu exclusiva porque trabajas en otra cosa y te reclama ${fmt(fine)}.`,'bad')}return _jyS13.apply(this,arguments)};
+
+/* [2] Política: los años del mandato cuentan desde que ganas el cargo */
+const _pr13=polRun;polRun=function(i){const j=G.p.job,l0=j&&j.level,b0=j&&j.branch;const t=_pr13.apply(this,arguments);const j2=G.p.job;if(j2&&(j2.level!==l0||j2.branch!==b0))j2.years=0;return t};
+const _spa13=spAct;spAct=function(op){const j=G.p.job,l0=j&&j.level;const t=_spa13.apply(this,arguments);const j2=G.p.job;if(op==='elect'&&j2&&j2.special==='pol'&&j2.level!==l0)j2.years=0;return t};
+
+/* [4] Profesor/a de secundaria: sueldo coherente (no recibe el plus de empleos sin estudios) */
+(function(){const j=JOBS.find(x=>x[0]==='prof2');if(j&&j._b){j[2]=29000}})();
+
+/* [3] Policía, bomberos y ejército: una sola vía (oposiciones/alistamiento con sus requisitos) */
+const MAP13={pol:['police','👮 Policía · oposiciones'],bom:['fire','🚒 Bombero/a · oposiciones'],mil:['mil','🎖️ Militar · alistamiento']};
+const _oj13=openJobs;openJobs=function(){_oj13();const p=G.p;
+  document.querySelectorAll('#shB [data-a="apply"]').forEach(b=>{const m=MAP13[b.dataset.v];if(!m)return;const k=m[0],lim=k==='mil'?40:35;
+    const sub=used('spj'+k)?'Ya te presentaste este año':p.age<18||p.age>lim?`Entre 18 y ${lim} años`:k==='police'&&p.record.length?'Tus antecedentes penales te lo impiden':k==='mil'&&p.st.health<40?'Necesitas buena salud':k==='mil'?'Empiezas como soldado':'Pruebas físicas y academia';
+    const bad=p.age<18||p.age>lim||(k==='police'&&p.record.length>0)||(k==='mil'&&p.st.health<40)||used('spj'+k);
+    b.outerHTML=xb('spj',k,m[1],sub,bad)})};
+
+/* [5] El pasado en el cine para adultos vuelve a pesar (el filtro de ext10 nunca se ejecutaba) */
+window.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-a="apply"]');if(!b||b.disabled||!G.p||!G.p.flags.adultPast)return;
+  const v=b.dataset.v;if(!['prof','prof2','profu','dipl','ases','med','abo','abof','psi','enf'].includes(v)||used('ap'+v))return;
+  if(ch(.4)){ev.stopImmediatePropagation();startRec();markUsed('ap'+v);R13('🔎 En el proceso de selección descubren tu pasado en el cine para adultos y prefieren a otro/a candidato/a.')}},true);
+
+/* [6] Oposiciones, alistamiento y astronauta: un intento al año */
+const _spj13=spjStart;spjStart=function(k){if(['police','fire','astro','mil'].includes(k)){if(used('spj'+k))return 'Ya te presentaste este año. La próxima convocatoria será el año que viene.';markUsed('spj'+k);const p=G.p;
+    if(k==='police'&&(p.st.smarts<35||p.st.health<40))return '👮 Suspendes las oposiciones a policía (piden inteligencia 35% y salud 40%). Inténtalo el año que viene.';
+    if(k==='fire'&&p.st.health<55)return '🚒 Suspendes las pruebas físicas de bombero/a (piden salud 55%). Inténtalo el año que viene.'}return _spj13.apply(this,arguments)};
+const _oc13=openCareers;openCareers=function(){_oc13();document.querySelectorAll('#shB [data-x="spj"]').forEach(b=>{if(used('spj'+b.dataset.v)){b.disabled=true;const s=b.querySelector('small');if(s)s.textContent='Ya te presentaste este año'}})};
+
+/* [7] «Pedir un aumento» solo en empleos con convenio; en rangos, cargos y fama el sueldo lo marca el puesto */
+const _ow13=openWork;openWork=function(){_ow13();const p=G.p,j=p.job;if(!j)return;
+  if(isFameJob(j)){const b=document.querySelector('#shB [data-a="work"][data-v="raise"]');if(b){b.disabled=true;const s=b.querySelector('small');const txt=j.special==='pol'?'Tu sueldo lo fija el cargo público':j.special?'Tu sueldo depende de tu rango: asciende':'Tu sueldo depende de tu nivel y tu fama';if(s)s.textContent=txt;else b.insertAdjacentHTML('beforeend',`<small>${txt}</small>`)}}
+  [['modelo|agency','cagency'],['adulto|excl','cexcl']].forEach(([v,k])=>{const b=document.querySelector(`#shB [data-x="car"][data-v="${v}"]`);if(b&&used(k)){b.disabled=true;const s=b.querySelector('small');if(s)s.textContent='Ya lo intentaste este año'}})};
+
+/* [8] Agencia de modelos / exclusiva: un intento al año y el plus se mantiene cada año */
+const _ca13=careerAct;careerAct=function(c,op){const p=G.p,j=p.job;const key=c==='modelo'&&op==='agency'?'cagency':c==='adulto'&&op==='excl'?'cexcl':null;
+  if(key){if(used(key))return 'Ya lo intentaste este año.';markUsed(key)}
+  const t=_ca13.apply(this,arguments);if(key&&p.job){if(c==='modelo'&&p.model&&p.model.ag)p.job.mult=1.3;if(c==='adulto'&&p.adult&&p.adult.stud)p.job.mult=1.4}return t};
+const _jyM13=jobYear;jobYear=function(p){const r=_jyM13.apply(this,arguments);const j=p.job;if(j&&j.career&&j.mult>1&&!j.special){const extra=Math.round(j.salary*(j.mult-1));finInc('Plus de contrato',extra);j.salary+=extra}return r};
+
+/* [11] Requisito de inteligencia visible y aplicado también en empleos sin título */
+const _oj13b=openJobs;openJobs=function(){_oj13b();const p=G.p;document.querySelectorAll('#shB [data-a="apply"]').forEach(b=>{const j=JOBS.find(x=>x[0]===b.dataset.v);if(!j||!j[4])return;const s=b.querySelector('small');
+  if(s&&!/inteligencia/.test(s.textContent))s.textContent+=` · inteligencia ${j[4]}%`;if(p.st.smarts<j[4]-8){b.disabled=true}})};
+window.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-a="apply"]');if(!b||b.disabled||!G.p)return;const j=JOBS.find(x=>x[0]===b.dataset.v);
+  if(j&&G.p.st.smarts<j[4]-8){ev.stopImmediatePropagation();startRec();R13(`Tu perfil no alcanza lo que piden para ${ttl(j[6][0],G.p).toLowerCase()} (inteligencia mínima ${j[4]}%).`)}},true);
+
+/* [10] Jubilación: tope desde el primer año y reducción por jubilación anticipada (antes de 65) */
+const _ret13=retire;retire=function(p){const age=p.age;_ret13.apply(this,arguments);if(!p.retired||!p.pension)return;let pen=p.pension;
+  if(age<65){const red=Math.min(.3,(65-age)*.06);pen=Math.round(pen*(1-red));addLog(`📉 Por jubilarte ${65-age} años antes de los 65, tu pensión se reduce un ${Math.round(red*100)}%.`,'bad')}
+  const cap=Math.round(60000*W());if(pen>cap){pen=cap;addLog(`Tu pensión queda en la pensión máxima: ${fmt(cap)} al año.`)}p.pension=pen};
+
+/* [9] Ascensos menos automáticos: años mínimos en cada nivel (3 + nivel) */
+const _jyA13=jobYear;jobYear=function(p){const j=p.job;if(!j||isFameJob(j)||!JOBS.find(x=>x[0]===j.id))return _jyA13.apply(this,arguments);
+  const l0=j.level;j.ly=(j.ly||0)+1;const need=3+l0;let saved=null;if(j.ly<need&&j.perf>67){saved=j.perf;j.perf=67}
+  const r=_jyA13.apply(this,arguments);const j2=p.job;if(j2===j){if(j.level!==l0)j.ly=0;else if(saved!=null)j.perf=cl(saved+(j.perf-67))}return r};
+
+/* [12] Fútbol, baloncesto y béisbol: se entra por las pruebas de un club (con equipo, liga y fichajes) */
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a="famepick"]');if(!b||b.disabled||typeof LEAGUE_SPORT==='undefined')return;if(!LEAGUE_SPORT[b.dataset.v]||G.p.age<16)return;
+  ev.stopImmediatePropagation();openTryouts()},true);
+})();
 
 // ---------- arranque ----------
 let cSex='M';
