@@ -185,7 +185,12 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
 .picks button.on{border-color:var(--acc);background:rgba(232,96,63,.12)}
 .picks small{display:block;color:var(--mute);font-size:11px}
 select,textarea{width:100%;background:rgba(0,0,0,.28);border:1px solid var(--hair);border-radius:10px;color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;padding:10px 12px}
-select{min-height:44px}
+select{min-height:44px;color-scheme:dark}
+/* listas desplegables: colores sólidos para que Windows no las pinte en claro */
+select,.card select,.tbar select,.front select{background-color:#1a252d!important;color:#ece7dc!important}
+select option,select optgroup{background-color:#1a252d!important;color:#ece7dc!important}
+select option:checked{background-color:#a8452f!important;color:#fff!important}
+select option:disabled{color:#7f8b8e!important}
 textarea{min-height:110px;resize:vertical}
 .sugg{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}
 .sugg button{background:var(--glass2);border-radius:20px;padding:5px 11px;font-size:12px;color:var(--mute)}
@@ -10975,7 +10980,7 @@ industryTab=function(){const P=G.C[G.player],own=OWN[G.player]||[],bp=G.bprov!=n
   const gen=ok.reduce((s,b)=>s+(b.out||b.cost/(b.mode==='ppp'?.5:1)*1.4)*ixEff(b,have,byP).e,0),emp=ok.reduce((s,b)=>s+(b.emp||ixJobs(indById(b.t))),0),upk=ixUpkeep(),bs=G.bsec||'all',pol=ixPolTotal();
   let h=`<div class="kpi" style="grid-template-columns:repeat(4,1fr)"><div><b class="pos">${ok.length}</b><small>Operativas</small></div><div><b>${fmt(gen)} $</b><small>PIB que generan</small></div><div><b>${num(emp,0)} mil</b><small>Empleos</small></div><div><b class="${upk>P.gdp*.003?'neg':''}">${fmt(upk)} $</b><small>Mantenim./trim.</small></div></div>`;
   h+=ixQueueUI();
-  h+=`<div class="sec"><h3>Construir <small>${IND.length} tipos · cadenas de valor</small></h3><div class="card"><div class="row"><span class="note">Dónde</span><select id="bldProv" style="width:auto;min-height:36px;padding:4px 8px;font-size:13px">${own.map(i=>{const n=Object.values(byP[i]||{}).reduce((a,b)=>a+b,0);return`<option value="${i}" ${i===bp?'selected':''}>${esc(PROV[i].n||nm(PROV[i].c))}${i===CAP[G.player]?' (capital)':''}${n?` · ${n} ind.`:''}${IXINFRA.some(k=>byP[i]?.[k])?' ⚓':''}</option>`}).join('')}</select></div>
+  h+=`<div class="sec"><h3>Construir <small>${IND.length} tipos · cadenas de valor</small></h3><div class="card"><div class="row"><span class="note">Dónde</span><select id="bldProv" style="width:auto;min-height:36px;padding:4px 8px;font-size:13px">${own.map(i=>{const n=Object.values(byP[i]||{}).reduce((a,b)=>a+b,0);return`<option value="${i}" ${i===bp?'selected':''}>${esc(PROV[i].n||nm(PROV[i].c))}${i===CAP[G.player]?' (capital)':''}${n?` · ${n} ind.`:''}${IXINFRA.some(k=>byP[i]?.[k])?' · con logística':''}</option>`}).join('')}</select></div>
   <div class="seg" style="margin-top:6px"><button data-bmode="est" class="${G.bmode!=='ppp'?'on':''}">Estatal</button><button data-bmode="ppp" class="${G.bmode==='ppp'?'on':''}">Público-privada (−50%)</button></div>
   <p class="note" style="margin:6px 0 0">Reservas: <b class="${ixRes()<P.gdp*.01?'neg':'pos'}">${fmt(ixRes())} $</b>. Lo que no cubran las reservas se financia con deuda. <b>×3</b> construye a la vez en tus 3 provincias principales. Las industrias rinden más si sus <b>insumos</b> se producen en el país (cadena de valor), si hay puerto o logística en la provincia y si no falta energía.</p></div>
   <div class="seg fseg" style="margin-top:10px"><button data-bsec="all" class="${bs==='all'?'on':''}">Todas</button>${SECT.map(([k,n])=>`<button data-bsec="${k}" class="${bs===k?'on':''}">${n}</button>`).join('')}<button data-bsec="mil" class="${bs==='mil'?'on':''}">Defensa</button><button data-bsec="hi" class="${bs==='hi'?'on':''}">Alta tecnología</button></div>
