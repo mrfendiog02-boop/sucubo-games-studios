@@ -11607,6 +11607,31 @@ function orgTurn(){orgInit();G.wars.forEach(w=>{if(w.cd===undefined)orgDefense(w
   let shown=0;ORGS.forEach(o=>{if(!o.per)return;if(G.turn<G.org.next[o.id])return;G.org.next[o.id]=G.turn+o.per+(Math.random()<.3?1:0);if(orgActive(o.id,G.player)){if(shown>=2)return;shown++}orgSummit(o)});
   orgEventsTurn();ORG_GT=-1}
 MODS.init.push(()=>{orgInit()});MODS.turn.push(orgTurn);
+// ---------- Elecciones al Parlamento Europeo: cada 5 años (2.º trimestre de 2029, 2034…) ----------
+const EPK=['izq','cizq','cen','cder','nac'],EPBASE={izq:.10,cizq:.24,cen:.17,cder:.28,nac:.21};
+const epNextFrom=t=>{let n=9;while(n<=t)n+=20;return n};
+// reparto de 720 escaños entre las cinco familias; ruido=false da la estimación estable (sondeo)
+function epSeats(mem,noise){const O=G.org,w={};let tot=0;mem.forEach(id=>{const c=G.C[id],me=id===G.player,gov=toParty(me?G.party:c.lead.i),peso=Math.pow(Math.max(.4,c.pop),.75);
+    const fuerza=me?cl(.12+G.appr/300+(O.epCamp?.06:0),.1,.45):cl(.18+c.stab/500,.18,.38);
+    const malestar=cl((55-c.stab)/100+((c.lg??2)<1?.06:0),0,.3),v={};let sv=0;
+    EPK.forEach(k=>{let x=EPBASE[k]*(noise?R(.7,1.3):1);if(k==='nac'||k==='izq')x*=1+malestar;v[k]=x;sv+=x});
+    EPK.forEach(k=>w[k]=(w[k]||0)+peso*((1-fuerza)*v[k]/sv+(k===gov?fuerza:0)));tot+=peso});
+  const seats={},rest=[];let used=0;EPK.forEach(k=>{const q=720*(w[k]||0)/(tot||1);seats[k]=Math.floor(q);used+=seats[k];rest.push([q-seats[k],k])});
+  rest.sort((a,b)=>b[0]-a[0]);for(let i=0;used<720&&tot;i++,used++)seats[rest[i%5][1]]++;return seats}
+const epTop=s=>EPK.reduce((a,b)=>s[b]>s[a]?b:a,EPK[0]);
+function epTurn(){const O=orgInit(),mem=orgMemA('ue');if(!mem.length)return;if(!O.epNext)O.epNext=epNextFrom(G.turn-1);if(G.turn<O.epNext)return;
+  const prev=O.ep?O.ep.seats:null,seats=epSeats(mem,true),top=epTop(seats);O.ep={t:G.turn,seats,prev};O.epNext=epNextFrom(G.turn);delete O.epCamp;
+  log(`🇪🇺 Elecciones europeas: gana la familia ${IDEO[top].n} con ${seats[top]} de 720 escaños.`);
+  if(orgIs('ue',G.player)&&inPower()){const mine=toParty(G.party);if(mine===top){G.appr=cl(G.appr+2,0,100);G.pc+=2;log('Tu familia política gana en Europa: aprobación +2 y capital político +2.')}else if(seats[mine]<seats[top]*.5){G.appr=cl(G.appr-1,0,100);log('Mal resultado de tu familia política en Europa: aprobación −1.')}
+    toast(`🇪🇺 Europeas: ${IDEO[top].n} primera fuerza (${seats[top]})`)}}
+function epCamp(){const O=orgInit();if(G.pc<2||O.epCamp||!inPower()||!orgIs('ue',G.player))return;G.pc-=2;O.epCamp=1;log('El gobierno se vuelca en la campaña de las elecciones europeas.');toast('📣 Campaña europea en marcha')}
+function epCard(O,mem){const next=O.epNext||epNextFrom(G.turn-1),seats=O.ep?O.ep.seats:epSeats(mem,false),prev=O.ep&&O.ep.prev,left=next-G.turn,mine=toParty(G.party);
+  return`<div class="card" style="margin-top:8px"><div class="row"><span><b>Parlamento Europeo</b></span><span class="note">720 escaños</span></div><small class="note" style="display:block;margin-bottom:4px">${O.ep?'Resultado de las elecciones de '+dateStr(O.ep.t):'Composición estimada antes de las primeras elecciones'} · próximas: ${dateStr(next)}</small><div class="stack">${EPK.map(k=>`<i style="flex:${seats[k]};background:${IDEO[k].c}" title="${IDEO[k].n}"></i>`).join('')}</div>
+    ${EPK.map(k=>{const d=prev?seats[k]-prev[k]:0;return`<div class="row"><span><i class="sw" style="background:${IDEO[k].c}"></i> ${IDEO[k].n}${orgIs('ue',G.player)&&k===mine?' <span class="pill w">tu familia</span>':''}</span><span>${seats[k]}${d?` <small class="${d>0?'pos':'neg'}">${d>0?'+':''}${d}</small>`:''}</span></div>`}).join('')}
+    ${orgIs('ue',G.player)&&inPower()&&left>0&&left<=4?`<button class="btn" data-orgep="1" style="width:100%;margin-top:6px" ${O.epCamp||G.pc<2?'disabled':''}>${O.epCamp?'Campaña en marcha':'Hacer campaña europea · 2 PC'}</button>`:''}</div>`}
+MODS.turn.push(()=>{if(G&&!G.over)epTurn()});
+MODS.panelClick.push(b=>{if(!G||!b.dataset.orgep)return false;epCamp();save();renderAll();return true});
+
 // ======================= LOS TRES PODERES: ilustraciones SVG propias =======================
 // k: exe|leg|jud · v: 'rep' (república) | 'mon' (monarquía) | 'dic' (dictadura) · st: 'me' | 'opp' | 'crisis' | 'ind'
 const POWCOL={me:'#f1d58a',opp:'#9fb6c9',crisis:'#e0665a',ind:'#c9a65a'};
@@ -11682,7 +11707,7 @@ function orgFicha(o){const O=G.org,m=orgM(o.id),st=orgStatus(o.id,G.player),P=G.
       ${o.res.map(k=>{const r=ORGRES[k];return`<div class="co"><div><b>${r[0]}</b><small>${esc(r[1])}${r[2]?' · requiere país':''}</small></div><button class="btn" data-orgprop="${o.id}:${k}" ${!ip||wait||G.pc<2?'disabled':''}>Proponer</button></div>`}).join('')}</div></div>`}
     if(o.id==='ue'){const pl=o.pres.filter(id=>mem.includes(id)),presC=pl[(O.euPres||0)%Math.max(1,pl.length)],presT=(O.euPresT||0)+2,euro=mem.filter(id=>orgEuro(id));const seats={};let totp=0;mem.forEach(id=>{const c=G.C[id];const i=c.lead.i&&IDEO[c.lead.i]?c.lead.i:'cen';seats[i]=(seats[i]||0)+c.pop;totp+=c.pop});const ks=Object.keys(seats).sort((a,b)=>(IDEO[a].x||0)-(IDEO[b].x||0));
       h+=`<div class="sec"><h3>Instituciones europeas</h3><div class="card"><div class="row"><span>Presidencia rotatoria del Consejo</span><span>${presC?fl(presC)+' '+esc(nm(presC)):'—'}</span></div><small class="note" style="display:block;margin:-4px 0 4px">Semestral · relevo en ${dateStr(presT)}</small><div class="row"><span>Eurozona (${euro.length})</span><span class="note">euro y tipos del BCE</span></div><div class="orgflags" style="margin:4px 0">${euro.map(id=>`<span class="fl" title="${esc(nm(id))}">${fl(id).replace(/<\/?span[^>]*>/g,'')}</span>`).join('')}</div><div class="row"><span>Mercado único</span><span class="note">acuerdo comercial automático entre los ${mem.length}</span></div><div class="row"><span>Fondos de cohesión</span><span class="note">de los ricos a los miembros con menos renta</span></div></div>
-      <div class="card" style="margin-top:8px"><div class="row"><span><b>Parlamento Europeo</b></span><span class="note">720 escaños</span></div><small class="note" style="display:block;margin-bottom:4px">Familias políticas según los gobiernos y la población de cada miembro</small><div class="stack">${ks.map(k=>`<i style="flex:${seats[k]};background:${IDEO[k].c}" title="${IDEO[k].n}"></i>`).join('')}</div><div class="legend">${ks.map(k=>`<span><i class="sw" style="background:${IDEO[k].c}"></i>${IDEO[k].n} ${Math.round(seats[k]/totp*720)}</span>`).join('')}</div></div></div>`}
+      ${epCard(O,mem)}</div>`}
     if(o.id==='opep'){mkInit();h+=`<div class="sec"><h3>Mercado del petróleo</h3><div class="card"><div class="row"><span>Precio actual</span><span>${num(mkP(0),1)} $ / barril (base ${num(resBase(0),1)})</span></div>${spark(G.mk.h[0],'#d9a441')}<div class="row"><span>Grandes productores</span><span class="note">${topProducers(0,5).map(t=>fl(t[0])).join('')}</span></div><p class="note" style="margin:4px 0 0">Recortar cuotas sube el precio un 12 % y lo mantiene alto tres trimestres; abrir el grifo lo baja un 10 %.</p></div></div>`}
     if(o.id==='otan'||o.id==='otsc'){h+=`<div class="sec"><h3>Defensa colectiva</h3><div class="card"><p class="note" style="margin:0">Si alguien declara la guerra a un miembro, los aliados más fuertes entran en la guerra y el resto arma al atacado y sanciona al agresor. La IA evita atacar a los miembros (${O.inf[o.id+'_det']?'despliegue disuasorio activo: 95 %':'85 %'} de disuasión).</p>${G.wars.filter(w=>w.cd===o.id).map(w=>`<div class="row"><span>⚔ ${w.a.map(nm).join(', ')} contra ${w.d.map(nm).join(', ')}</span><span class="neg">art. ${o.id==='otan'?5:4} invocado</span></div>`).join('')}</div></div>`}
     if(o.id==='cpi'){h+=`<div class="sec"><h3>Órdenes de arresto vigentes</h3>${Object.keys(O.icc).map(id=>`<div class="co"><div><b>${fl(id)} ${esc(O.icc[id].ref||O.icc[id].n)}</b><small>${esc(nm(id))} · desde ${dateStr(O.icc[id].t)}</small></div><span class="pill neg">Buscado</span></div>`).join('')||'<p class="empty">Ninguna orden vigente.</p>'}</div>`}
