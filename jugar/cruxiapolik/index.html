@@ -9297,7 +9297,7 @@ function renderTop(){const P=G.C[G.player],e=econ();document.body.classList.togg
   $('#chips').innerHTML=ch.map(([b,s])=>`<div class="chip"><b>${b}</b><small>${s}</small></div>`).join('')+(()=>{const d=e.res.filter(r=>r.unmet>.05);return`<div class="chip res" data-p="mkt" style="cursor:pointer;color:${d.length?'var(--bad)':'var(--good)'}" title="${d.length?'Déficit de: '+d.map(r=>r.n).join(', '):'Recursos cubiertos'}">${d.slice(0,3).map(r=>ic(r.k)).join('')||ic('mkt')}<small style="margin-left:3px">${d.length?d.length+' déficit':'OK'}</small></div>`})();
   $('#dDate').textContent=dateStr();$('#dTurn').textContent=`Turno ${G.turn+1}`+(G.elecT!=null&&G.laws.reg===0?` · elecciones en ${G.elecT-G.turn} trim.`:'');
   $('#bNext').disabled=G.over;$('#nextTxt').textContent=G.over?'Partida terminada':'Siguiente trimestre';
-  $('#rail').innerHTML=(cheatOn()?RAIL.concat([['cht','Trucos']]):RAIL).concat(MODS.rail.map(r=>[r[0],r[1]])).filter(([k])=>!(k==='tok'&&!CX.online)).map(([k,n])=>(RAILSEP.has(k)?'<i class="rsep" aria-hidden="true"></i>':'')+`<button data-p="${k}" class="${panel===k?'on':''}" aria-label="${n}">${ic(k)}<span>${n}</span>${(k==='tech'&&!G.tech.cur&&!G.over)||(k==='army'&&atWar(G.player).length)||(k==='gov'&&G.elecT!=null&&G.elecT-G.turn<=2&&G.laws.reg===0)?'<i class="dot"></i>':''}</button>`).join('')}
+  $('#rail').innerHTML=(cheatOn()?RAIL.concat([['cht','Trucos']]):RAIL).concat(MODS.rail.map(r=>[r[0],r[1]])).filter(([k])=>!(k==='tok'&&!CX.online)).map(([k,n])=>(RAILSEP.has(k)?'<i class="rsep" aria-hidden="true"></i>':'')+`<button data-p="${k}" class="${panel===k?'on':''}" aria-label="${n}">${ic(k)}<span>${n}</span>${(k==='tech'&&!G.tech.cur&&!G.over)||(k==='army'&&atWar(G.player).length)||(MODS.dot&&MODS.dot(k))||(k==='gov'&&G.elecT!=null&&G.elecT-G.turn<=2&&G.laws.reg===0)?'<i class="dot"></i>':''}</button>`).join('')}
 const bar=(v,c)=>`<div class="bar"><i style="width:${cl(v,0,100)}%;background:${c}"></i></div>`;
 const dual=(v,max=100)=>`<div class="dual"><i style="${v>=0?`left:50%;width:${v/max*50}%;background:var(--good)`:`right:50%;width:${-v/max*50}%;background:var(--bad)`}"></i></div>`;
 function head(t,p,x=''){return`<div class="ph"><div><h2>${t}</h2>${p?`<p>${p}</p>`:''}</div><button class="icob" data-close aria-label="Cerrar">${ic('x')}</button></div>${x}`}
@@ -10956,7 +10956,8 @@ MODS.gain=(k,add)=>{const X=ixG();if(!(add>0))return;const n=Math.max(0,G.army.u
 // ejército creado de cero (nuevo país): todo al día
 MODS.armyReset=()=>{const X=ixG();X.gen={};for(const k in UNITS)X.gen[k]=ixW();
   // licencias, ofertas e industria de defensa son del país anterior: se rehacen para el nuevo
-  X.lic={};X.exp=[];X.sup='nac';X.def0=0;ixInitDefense()};
+  X.lic={};X.exp=[];X.sup='nac';X.def0=0;ixInitDefense();delete X.opa;
+  if(X.wco){X.wco=X.wco.filter(c=>c.c!==G.player);X.femp=0;const have=new Set(X.wco.map(c=>c.c));alive().forEach(c=>{if(c.id===G.player||have.has(c.id))return;ixCatalog(c.id).forEach(x=>X.wco.push({c:c.id,n:x.n,s:x.s,st:!!x.st,v:x.v,v0:x.v,emp:x.emp,hq:ixHq(c.id,x.n),pl:[]}))})}};
 const ixModCost=k=>unitCost(k)*(G.army.u[k]||0)*.35*Math.min(1,ixLag(k));
 const ixUM0=unitMult;unitMult=function(k){return ixUM0(k)*(1-ixObs(k))};
 function ixModernize(k){const c=ixModCost(k);if(G.pc<1||!ixObs(k))return;G.pc-=1;ixPay(c,'Modernización');G.ix.gen[k]=ixW();log(`Modernización de ${UNITS[k].n.toLowerCase()}: ${fmt(c)} $.`);syncMil();save();renderAll()}
@@ -11201,7 +11202,46 @@ const ixCompTab0=companiesTab;companiesTab=function(){return`<div class="card" s
 MODS.init.push(()=>{if(!G)return;ixG();ixInitDefense();ixInitCos();if(G.ix.tl0==null)G.ix.tl0=ixTl0(G.C[G.player])});
 MODS.turn.push(()=>{if(!G||G.over)return;ixG();const t0=performance.now();ixIndTurn();ixCoTurn();ixTechTurn();ixExportTurn();IXS.ms=performance.now()-t0});
 MODS.render.push(()=>{if(G&&!G.ix)ixG()});
-window.__ix={IXS,ixG,ixEff,ixHave,ixCatalog,ixAllCos,ixPlantsIn,ixTechLevel,ixOrderInfo,ixSellers,ixCancelBld,ixCancelUnit,ixCoTurn,ixIndTurn,get wco(){return G.ix.wco}};
+// ---------- 8. Conflictos en las empresas nacionales: huelgas y ofertas de compra (OPA) ----------
+const ixCoByName=n=>G.cos.find(c=>c.n===n);
+function ixStrikeOdds(){const inf=(FN()&&FN().inf)||3,P=G.C[G.player];
+  return Math.min(.3,.05+Math.max(0,inf-4)*.012+Math.max(0,55-P.stab)*.002+Math.max(0,45-G.appr)*.001+(G.laws.eco===2?.02:0)-(P.gov==='A'?.05:0))}
+function ixEvTurn(){const X=ixG(),P=G.C[G.player],ruling=inPower();
+  // huelgas en marcha
+  G.cos.forEach(co=>{if(!co.strike)return;co.v*=.97;P.gdp-=co.v*.003;G.appr-=.2;if(--co.strike<=0){delete co.strike;co.v*=.99;log(`Termina la huelga en ${co.n}: sindicatos y dirección pactan.`)}});
+  if(!ruling){delete X.opa;return}
+  if(!G.cos.some(c=>c.strike)&&Math.random()<ixStrikeOdds()){const c=G.cos.filter(c=>c.v>1);if(c.length){const co=pick(c);co.strike=2+(Math.random()<.4?1:0);log(`✊ Huelga en ${co.n}: la producción se detiene.`);toast(`✊ Huelga en ${esc(co.n)} · decide en Empresas`)}}
+  // oferta pendiente: si no respondes a tiempo, los accionistas venden
+  if(X.opa){if(!ixCoByName(X.opa.n))delete X.opa;else if(G.turn>=X.opa.t)ixOpa('si');return}
+  if(Math.random()<.04){const tg=G.cos.filter(c=>!c.st&&!c.strike&&c.v>1);if(!tg.length)return;const co=pick(tg);
+    const buyers=(X.wco||[]).filter(b=>{const C=G.C[b.c];return !b.dead&&b.c!==G.player&&b.s===co.s&&b.v>co.v*1.5&&C&&C.rel>-20&&!C.psanc&&!enemyOfPlayer(b.c)});if(!buyers.length)return;
+    const b=pick(buyers);X.opa={n:co.n,bc:b.c,bn:b.n,price:co.v*R(1.15,1.45),t:G.turn+2};log(`💼 ${b.n} (${nm(b.c)}) lanza una OPA sobre ${co.n} por ${fmt(X.opa.price)} $.`);toast(`💼 OPA sobre ${esc(co.n)} · decide en Empresas`)}}
+// ans: 'si' aprobar · 'cond' aprobar con condiciones · 'no' vetar
+function ixOpa(ans){const X=ixG(),o=X.opa;if(!o)return;const i=G.cos.findIndex(c=>c.n===o.n),co=G.cos[i],C=G.C[o.bc];if(!co){delete X.opa;return}
+  if(ans==='no'){if(G.pc<1)return;G.pc-=1;if(C)C.rel=cl(C.rel-10,-100,100);G.igm.ind-=2;co.v*=.95;log(`El gobierno veta la OPA de ${o.bn} sobre ${co.n}.`);toast(`⛔ OPA vetada`)}
+  else{const cond=ans==='cond';if(cond&&G.pc<1)return;if(cond)G.pc-=1;const tax=o.price*(cond?.07:.1),emp=Math.round(co.emp*(cond?1:.85));recv(tax);
+    const b=(X.wco||[]).find(x=>x.n===o.bn&&x.c===o.bc&&!x.dead);if(b){b.v+=co.v*.9;b.pl.push({c:G.player,p:co.hq,t:G.turn,k:IXSECIND[co.s]||'logis',emp});X.femp+=emp}
+    const x=G.bolsa&&G.bolsa.cos.find(y=>y.id===G.player+'|'+co.n&&!y.dead);if(x){x.p*=1.25;x.dead=1;if(typeof bzNews==='function')bzNews(`${co.n} deja de cotizar tras la compra de ${o.bn}.`,x.id,.5)}
+    G.cos.splice(i,1);if(C)C.rel=cl(C.rel+(cond?1:4),-100,100);if(cond)G.igm.sin+=1;else{G.igm.sin-=2;G.pmod.nac+=1}
+    log(`${o.bn} compra ${co.n}${cond?' con garantías de empleo':''}: el Estado recauda ${fmt(tax)} $.`);toast(`💼 ${esc(co.n)} vendida · +${fmt(tax)} $`)}
+  delete X.opa}
+function ixStrike(how,n){const co=ixCoByName(n),P=G.C[G.player];if(!co||!co.strike||G.over)return;
+  if(how==='med'){if(G.pc<1)return;G.pc-=1;const c=co.v*.01;ixPay(c,'Mediación');G.igm.sin+=1;log(`Mediación del gobierno en ${co.n}: acuerdo salarial (${fmt(c)} $).`)}
+  else if(how==='sin'){co.v*=.95;G.igm.sin+=2;G.igm.ind-=2;G.appr+=1;log(`El gobierno respalda a la plantilla de ${co.n}: la empresa cede.`)}
+  else{if(G.pc<1)return;G.pc-=1;G.igm.ind+=1;G.igm.sin-=3;P.stab=cl(P.stab-1,0,100);log(`Servicios mínimos obligatorios en ${co.n}: se rompe la huelga.`)}
+  delete co.strike;toast(`✅ Huelga resuelta en ${esc(co.n)}`)}
+function ixEvUI(){const X=ixG(),o=X.opa,st=G.cos.filter(c=>c.strike),no=G.pc<1?'disabled':'';let h='';
+  if(o){const co=ixCoByName(o.n);if(co)h+=`<div class="card" style="border-color:#e8a13f;margin-bottom:8px"><b>💼 OPA sobre ${esc(co.n)}</b><p class="note" style="margin:4px 0">${fl(o.bc)} ${esc(o.bn)} ofrece ${fmt(o.price)} $ (vale ${fmt(co.v)} $). Si no decides en ${Math.max(1,o.t-G.turn)} trim., los accionistas venden.</p>
+    <div class="chips"><button class="chip" data-ixopa="si">Aprobar · +${fmt(o.price*.1)} $</button><button class="chip" data-ixopa="cond" ${no} title="Se conserva todo el empleo">Con garantías · +${fmt(o.price*.07)} $ · 1 PC</button><button class="chip" data-ixopa="no" ${no} title="Protege la empresa; molesta al país comprador">Vetar · 1 PC</button></div></div>`}
+  h+=st.map(c=>`<div class="card" style="border-color:#e8603f;margin-bottom:8px"><b>✊ Huelga en ${esc(c.n)}</b><p class="note" style="margin:4px 0">La empresa pierde valor y el PIB se resiente. Se resolverá sola en ${c.strike} trim.</p>
+    <div class="chips"><button class="chip" data-ixst="med" data-n="${esc(c.n)}" ${no}>Mediar · ${fmt(c.v*.01)} $ · 1 PC</button><button class="chip" data-ixst="sin" data-n="${esc(c.n)}">Apoyar a la plantilla</button><button class="chip" data-ixst="dec" data-n="${esc(c.n)}" ${no}>Servicios mínimos · 1 PC</button></div></div>`).join('');
+  return h&&`<div class="sec"><h3>Requiere tu decisión</h3>${h}</div>`}
+const ixEmpPanel=MODS.panel.emp;
+MODS.panel.emp=()=>{const h=ixEmpPanel(),ev=ixEvUI();return ev?h.replace('<div class="pb">','<div class="pb">'+ev):h};
+MODS.dot=k=>k==='emp'&&!!(G.ix&&inPower()&&(G.ix.opa||G.cos.some(c=>c.strike)));
+MODS.turn.push(()=>{if(G&&!G.over)ixEvTurn()});
+MODS.panelClick.push(b=>{const d=b.dataset;if(!G||(!d.ixopa&&!d.ixst))return false;if(!inPower())return true;if(d.ixopa)ixOpa(d.ixopa);else ixStrike(d.ixst,d.n);save();renderAll();return true});
+window.__ix={ev:ixEvTurn,IXS,ixG,ixEff,ixHave,ixCatalog,ixAllCos,ixPlantsIn,ixTechLevel,ixOrderInfo,ixSellers,ixCancelBld,ixCancelUnit,ixCoTurn,ixIndTurn,get wco(){return G.ix.wco}};
 
 
 // ===== mod mundo.js =====
