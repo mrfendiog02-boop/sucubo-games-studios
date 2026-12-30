@@ -6830,7 +6830,7 @@ function drawAirports(){const el=$('#gAir');if(!el||!G)return;el.classList.toggl
   PROV.forEach((p,i)=>{if(p.cn&&(p.w||0)>1800)add(i,3,(p.w||0)>7000)});
   const key=list.map(x=>x.join()+airGap(x[0])).join('|');if(el.dataset.k===key)return;el.dataset.k=key;
   for(const k in AIRK)delete AIRK[k];list.forEach(([i,,hub])=>AIRK[i]=hub?'hub':'reg');el.innerHTML=list.sort((a,b)=>PROV[a[0]].cy-PROV[b[0]].cy).map(([i,rank,hub])=>{const p=PROV[i],d=airDir(i),k=hub?'hub':'reg',w=hub?1:.72,h=w*AIRAR[k];
-    return`<g class="a${rank}" transform="translate(${p.cx},${p.cy})"><image style="--ox:${(d[0]*airGap(i)).toFixed(1)};--oy:${(d[1]*airGap(i)).toFixed(1)}" href="${airSrc(k)}" x="${(d[0]*.62-w/2).toFixed(3)}" y="${(d[1]*.62-h/2).toFixed(3)}" width="${w}" height="${h.toFixed(3)}"/></g>`}).join('')}
+    return`<g class="a${rank}" data-s="${maAir(i).s}" transform="translate(${p.cx},${p.cy})"><image style="--ox:${(d[0]*airGap(i)).toFixed(1)};--oy:${(d[1]*airGap(i)).toFixed(1)}" href="${airSrc(k)}" x="${(d[0]*.62-w/2).toFixed(3)}" y="${(d[1]*.62-h/2).toFixed(3)}" width="${w}" height="${h.toFixed(3)}"/></g>`}).join('')}
 const ownerCapI=id=>OWN[id]&&OWN[id].length?(OWN[id].includes(CAP[id])?CAP[id]:OWN[id][0]):null;
 function drawCities(){if(OPT.city3d===true)return drawCitiesSprites();if($('#gCity').firstElementChild?.classList.contains('pt'))return;const rows=PROV.map((p,i)=>{if(!p.cn)return null;const cap=CAP[p.c]===i,w=p.w||300,sz=cl(Math.log10(w+1)/3.9,.35,1.15)*(cap?1.15:1);return{p,i,cap,sz}}).filter(Boolean);
   // ciudades ligeras: punto proporcional a la población + nombre (modo rápido por defecto)
@@ -9713,7 +9713,7 @@ function startScreen(){const sv=load();queue.length=0;
 // ---------- Eventos de interfaz ----------
 const svg=$('#map');let drag=null,moved=false;
 function svgPt(e){const r=mapRect(),s=Math.max(VB.w/r.width,VB.h/r.height),ox=(r.width*s-VB.w)/2,oy=(r.height*s-VB.h)/2;let cy=e.clientY-r.top;if(M3.on&&M3.tilt){const m=r.height/2;cy=m+(cy-m)/Math.cos(M3.tilt)}return{x:VB.x+(e.clientX-r.left)*s-ox,y:VB.y+cy*s-oy,s}}
-function zoom(f,cx,cy){const nw=cl(VB.w*f,28,1000),k=nw/VB.w;cx??=VB.x+VB.w/2;cy??=VB.y+VB.h/2;VB.x=cl(cx-(cx-VB.x)*k,-150,1150-nw);VB.y=cl(cy-(cy-VB.y)*k,-80,600-nw*.52);VB.w=nw;VB.h=nw*.52;setVB(1)}
+function zoom(f,cx,cy){const nw=cl(VB.w*f,12,1000),k=nw/VB.w;cx??=VB.x+VB.w/2;cy??=VB.y+VB.h/2;VB.x=cl(cx-(cx-VB.x)*k,-150,1150-nw);VB.y=cl(cy-(cy-VB.y)*k,-80,600-nw*.52);VB.w=nw;VB.h=nw*.52;setVB(1)}
 // zoom suave: la rueda suma y el mapa se acerca de forma continua hacia el cursor
 let ZA=null,VEL={t:0,x:0,y:0,cx:0,cy:0},GLIDE=0;const PTR=new Map();let PIN=null;
 function zoomTick(){if(!ZA)return;const st=ZA.l*.3,p=svgPt(ZA);zoom(Math.exp(st),p.x,p.y);ZA.l-=st;if(Math.abs(ZA.l)<.004)ZA=null;else requestAnimationFrame(zoomTick)}
@@ -9726,10 +9726,10 @@ window.addEventListener('pointermove',e=>{if(!PIN||!PTR.has(e.pointerId))return;
 ['pointerup','pointercancel'].forEach(n=>window.addEventListener(n,e=>{PTR.delete(e.pointerId);if(PTR.size<2)PIN=null;if(drag&&moved&&n==='pointerup'&&performance.now()-VEL.t<60&&Math.hypot(VEL.x,VEL.y)>.15){GLIDE=1;setTimeout(()=>requestAnimationFrame(glide),0)}if(n==='pointercancel')drag=null},true));
 svg.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,vx:VB.x,vy:VB.y,s:svgPt(e).s};moved=false});
 window.addEventListener('pointermove',e=>{if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)moved=true;if(moved){VB.x=drag.vx-dx*drag.s;VB.y=drag.vy-dy*drag.s/((M3.on&&M3.tilt)?Math.cos(M3.tilt):1);setVB(1);const n=performance.now();VEL=n-VEL.t<90?{t:n,x:VEL.x*.5+.5*(e.clientX-VEL.cx)/Math.max(8,n-VEL.t),y:VEL.y*.5+.5*(e.clientY-VEL.cy)/Math.max(8,n-VEL.t),cx:e.clientX,cy:e.clientY}:{t:n,x:0,y:0,cx:e.clientX,cy:e.clientY}}}
-  const t=e.target.closest&&e.target.closest('#gC path'),tip=$('#tip');
+  const t=maPick(e),tip=$('#tip');
   if(t&&G&&!drag){const i=+t.dataset.i,o=G.pv[i].o,c=G.C[o];tip.style.display='block';tip.style.left=(e.clientX+14)+'px';tip.style.top=(e.clientY+14)+'px';
     tip.innerHTML=`<b>${esc(PROV[i].n||nm(PROV[i].c))}</b> <span class="mut">· ${esc(nm(o))}</span>${G.pv[i].oc?` <span class="neg">· ocupada</span>`:''}<br><span class="mut">${esc(c.lead.n)}</span>${o!==G.player?` <span class="${c.rel>20?'pos':c.rel<-20?'neg':'mut'}">· rel. ${Math.round(c.rel)}</span>`:''}`}else tip.style.display='none'});
-window.addEventListener('pointerup',e=>{if(drag&&!moved&&G){const gb=e.target.closest&&e.target.closest('[data-gb]'),bp=e.target.closest&&e.target.closest('[data-bp]');if(gb){panel='gov';sub.gov=gb.dataset.gb==='leg'?'cong':'pod';renderAll();drag=null;return}if(bp){if(bp.dataset.fc){G.invC=bp.dataset.fc;G.invS='sec';panel='invx';renderAll();drag=null;return}panel='eco';sub.eco='ind';G.bprov=+bp.dataset.bp;renderAll();drag=null;return}}if(drag&&!moved){const t=e.target.closest&&e.target.closest('#gC path');if(t&&G&&!$('#modal').classList.contains('on')){selP=+t.dataset.i;sel=G.pv[selP].o;if(innerWidth<760)panel=null;renderAll()}}drag=null});
+window.addEventListener('pointerup',e=>{if(drag&&!moved&&G){const gb=e.target.closest&&e.target.closest('[data-gb]'),bp=e.target.closest&&e.target.closest('[data-bp]');if(gb){panel='gov';sub.gov=gb.dataset.gb==='leg'?'cong':'pod';renderAll();drag=null;return}if(bp){if(bp.dataset.fc){G.invC=bp.dataset.fc;G.invS='sec';panel='invx';renderAll();drag=null;return}panel='eco';sub.eco='ind';G.bprov=+bp.dataset.bp;renderAll();drag=null;return}}if(drag&&!moved){const t=maPick(e);if(t&&G&&!$('#modal').classList.contains('on')){selP=+t.dataset.i;sel=G.pv[selP].o;if(innerWidth<760)panel=null;renderAll()}}drag=null});
 $('#zIn').onclick=()=>zoom(1/1.4);$('#zOut').onclick=()=>zoom(1.4);$('#zR').onclick=()=>{ZA=null;GLIDE=0;VB={x:0,y:0,w:1000,h:520};setVB()};
 $('#modes').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b&&G){mode=b.dataset.m;renderMap()}});
 $('#mleg').addEventListener('change',e=>{if(e.target.id==='resPick'){resSel=e.target.value;renderMap()}});$('#mleg').addEventListener('click',e=>{const b=e.target.closest('[data-res]');if(b){resSel=b.dataset.res;renderMap()}});
@@ -13316,6 +13316,46 @@ document.addEventListener('visibilitychange',tmTick);
 @media(max-width:760px){#tmC{order:2}#bMenu{order:2;margin-left:auto}#tmC button{min-width:44px;height:38px;font-size:13px}#tmP{bottom:-3px}}`;document.head.appendChild(st)}
 tmMount();setInterval(tmTick,250);
 if(window.__cx)Object.assign(window.__cx,{tmS,tmTick,tmSpeed,tmToggle,tmGuess,tmClose,TMD,tmRT:()=>rtTick()});
+
+// ======================= AEROPUERTOS EN TIERRA Y CLIC EN PAÍSES DIMINUTOS =======================
+// Para cada aeropuerto: el lado de la ciudad y el zoom mínimo con los que el dibujo entero cae en suelo propio.
+const maFit={},MAS=[1.5,2,3,4,6,9,13,18,26,38,55,80,125];
+function maAir(i){const gap=airGap(i),hub=AIRK[i]==='hub',key=i+'|'+gap+'|'+(hub?1:0);if(maFit[key])return maFit[key];const p=PROV[i],near=PIDX[p.c].filter(j=>Math.abs(PROV[j].cx-p.cx)<30&&Math.abs(PROV[j].cy-p.cy)<30).concat(i);
+  const land=(x,y)=>near.some(j=>airCtx.isPointInPath(airP2D[j]||(airP2D[j]=new Path2D(PPATH[j])),x,y,'evenodd')),tx=p.x-p.cx,ty=p.y-p.cy,tl=Math.hypot(tx,ty)||1,m=hub?1:.72,ar=AIRAR[hub?'hub':'reg'];
+  for(const s of MAS){const w=airW(s)/s,o=w*.62+gap/s,hw=w*m*.44,hh=w*m*ar*.42;let b=null,bs=-1e9;
+    for(let k=0;k<16;k++){const a=k*Math.PI/8+.2,dx=Math.cos(a),dy=Math.sin(a)*.72,x=p.cx+dx*o,y=p.cy+dy*o;if(!(land(x,y)&&land(x-hw,y)&&land(x+hw,y)&&land(x,y-hh)&&land(x,y+hh)))continue;
+      const sc=(dx*tx+dy*ty)/tl*.8-(dx>.5&&Math.abs(dy)<.4?1.2:0)-(CAP[p.c]===i&&dy<-.3?1.4:0);if(sc>bs){bs=sc;b=[dx,dy]}}
+    if(b)return maFit[key]={d:b,s}}
+  return maFit[key]={d:[0,.72],s:Infinity}}
+airDir=function(i){return maAir(i).d};
+// si el aeropuerto no se ve a este zoom, los aviones llegan a la ciudad misma
+{const _p=airPos,_r=airRun;airPos=function(i,px){return 1/px<maAir(i).s*.98?[PROV[i].cx,PROV[i].cy]:_p(i,px)};
+ airRun=function(i,px,sgn){const R=_r(i,px,sgn);if(1/px>=maAir(i).s*.98)return R;const c=[PROV[i].cx,PROV[i].cy],k=.25,f=q=>[c[0]+(q[0]-c[0])*k,c[1]+(q[1]-c[1])*k];return{...R,r0:f(R.r0),r1:f(R.r1),g:c,L:R.L*k}}}
+const maSc=()=>{const r=mapRect();return Math.min(r.width/VB.w,r.height/VB.h)||1};
+function maShow(){const el=$('#gAir');if(!el||!G)return;const s=maSc();for(const g of el.children){const v=+g.dataset.s<=s*1.02;if(g.maV!==v){g.maV=v;g.style.display=v?'':'none'}}}
+{const _d=drawAirports;drawAirports=function(){_d();maShow()}}
+setVBnow=(f=>function(){f();maShow()})(setVBnow);
+// países diminutos: vale con pulsar su punto, su nombre o muy cerca
+const maTiny=(()=>{const a={};PROV.forEach(p=>a[p.c]=(a[p.c]||0)+p.a);return PROV.map((p,i)=>a[p.c]<3?i:-1).filter(i=>i>=0)})();
+function maPick(e){const t=e.target,h=t.closest&&t.closest('#gC path');if(!t.closest||!t.closest('#map')||!G||M3.on)return h;const s=maSc();if(s<5)return h;const q=svgPt(e);let b=null,bd=1e9;
+  for(const i of maTiny){const p=PROV[i];if(Math.sqrt(p.a)*s>26)continue;const dx=(q.x-p.cx)*s,dy=(q.y-p.cy)*s,d=Math.hypot(dx,dy),lab=CAP[p.c]===i&&dx>0&&dx<14+p.cn.length*7.5&&Math.abs(dy)<9;if((d<15||lab)&&d<bd){bd=d;b=i}}
+  return b==null?h:document.getElementById('p'+b)}
+if(window.__cx)Object.assign(window.__cx,{maAir,maPick,maTiny,maSc,AIRK});
+// ======================= BIR TAWIL: tierra de nadie entre Egipto y Sudán (terra nullius) =======================
+const BTP='M588.36,190.54L590.78,190.54L590.52,191.24L589.33,191.34Z';
+{const m=$('#bOwn');m.insertAdjacentHTML('afterend',`<g id="gBT" style="display:none;cursor:pointer"><path data-bt="1" d="${BTP}" stroke="#efe6cf" stroke-width="1.4" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/><g pointer-events="none" text-anchor="middle" fill="#fff8e6" stroke="rgba(10,10,10,.75)" paint-order="stroke" font-family="Inter,system-ui,sans-serif" font-weight="600"><text class="bt1" x="589.65" y="190.88">Bir Tawil</text><text class="bt2" x="589.65" y="191.1"></text></g></g>`)}
+function btDraw(){const g=$('#gBT');if(!G){g.style.display='none';return}g.style.display=M3.on?'none':'';const o=G.bt&&G.bt.o,p=g.querySelector('path'),f=o&&G.C[o]?colorOf(o):'#8d8878';if(p.getAttribute('fill')!==f)p.setAttribute('fill',f);
+  const s=maSc(),v=s>=22,t1=g.querySelector('.bt1'),t2=g.querySelector('.bt2');t1.style.display=t2.style.display=v?'':'none';if(!v)return;const z=11/s;t1.setAttribute('font-size',z);t2.setAttribute('font-size',z*.8);t1.setAttribute('stroke-width',z*.2);t2.setAttribute('stroke-width',z*.16);t2.setAttribute('y',190.88+z*1.1);t2.textContent=o?'reclamada por '+nm(o):'tierra de nadie'}
+setVBnow=(f=>function(){f();btDraw()})(setVBnow);renderMap=(f=>function(...a){const r=f(...a);btDraw();return r})(renderMap);
+window.addEventListener('pointermove',e=>{if(!G||drag||!e.target.closest||!e.target.closest('[data-bt]'))return;const t=$('#tip'),o=G.bt&&G.bt.o;t.style.display='block';t.style.left=(e.clientX+14)+'px';t.style.top=(e.clientY+14)+'px';t.innerHTML=`<b>Bir Tawil</b> <span class="mut">· ${o?'reclamada por '+esc(nm(o)):'tierra de nadie'}</span><br><span class="mut">Entre Egipto y Sudán</span>`});
+function btOpen(){const me=G.player,ip=inPower()&&!G.over,b=G.bt,mine=b&&b.o===me,nb=me==='EGY'||me==='SDN',ot=me==='EGY'?'SDN':'EGY',rel=(id,v)=>{const c=G.C[id];if(c&&id!==me)c.rel=cl(c.rel+v,-100,100)},end=()=>{save();renderAll()},op=[];
+  if(ip&&!mine)op.push([nb?'Declararla tuya':'Plantar tu bandera',nb?`2 PC · aceptas la frontera que defiende ${nm(ot)} y debilitas tu derecho sobre Halaib: aprobación −6, relación con ${nm(ot)} +20`:'2 PC · aprobación +2 · Egipto y Sudán se molestan (−6 de relación). Ningún país lo reconocerá',()=>{if(G.pc<2){toast('Necesitas 2 PC');return}G.pc-=2;G.bt={o:me,t:G.turn};if(nb){G.appr=cl(G.appr-6,0,100);rel(ot,20)}else{G.appr=cl(G.appr+2,0,100);rel('EGY',-6);rel('SDN',-6)}log(`${nm(me)} reclama Bir Tawil, la tierra de nadie entre Egipto y Sudán.`);end()}]);
+  const c=Math.max(.02,G.C[me].gdp*.0002);if(ip&&mine&&!b.g)op.push(['Buscar oro',`${fmt(c)} $ · una posibilidad entre tres de abrir una pequeña mina`,()=>{pay(c);b.g=1;if(Math.random()<.34){G.pbonus[RI.oro??RES.findIndex(r=>r[0]==='gold')]+=.01;log('Encuentras oro en Bir Tawil: se abre una pequeña mina.');toast('Hay oro en Bir Tawil')}else{log('Las prospecciones en Bir Tawil no encuentran oro.');toast('No aparece oro')}end()}]);
+  if(ip&&mine)op.push(['Renunciar a ella','Vuelve a ser tierra de nadie · Egipto y Sudán +4 de relación',()=>{G.bt=null;rel('EGY',4);rel('SDN',4);log(`${nm(me)} renuncia a Bir Tawil.`);end()}]);
+  op.push(['Cerrar','',()=>{}]);
+  modal('Tierra de nadie','Bir Tawil',{html:`<p>Unos 2.060 km² de desierto que no quiere ni Egipto ni Sudán. Quien la acepte da por buena la frontera del otro y pierde argumentos para quedarse con el <b>triángulo de Halaib</b>, que es más grande y tiene costa.</p><p class="note">${mine?'La reclamas tú, pero ningún país lo reconoce.':b?`La reclama ${esc(nm(b.o))}, sin reconocimiento.`:'No pertenece a ningún Estado. No tiene población fija; solo pasan pastores y buscadores de oro.'}</p>`},op)}
+$('#gBT').addEventListener('click',()=>{if(G&&!moved&&!$('#modal').classList.contains('on'))btOpen()});
+if(window.__cx)Object.assign(window.__cx,{btOpen,btDraw});
 
 }
 </script></body></html>
