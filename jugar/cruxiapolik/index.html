@@ -9705,7 +9705,7 @@ function startScreen(){const sv=load();queue.length=0;
   <div class="credits"><img src="brand/sucubo.webp" alt="SUCUBO GAMES STUDIOS"><div><b>SUCUBO GAMES STUDIOS</b><small>Creado por CRUXIAR · Créditos: CALTIER EL BEREBERE</small></div></div>${studioLinks()}<p class="note" style="margin:12px 0 0">Los mandatarios son personajes ficticios. Cifras económicas, provincias y recursos aproximados y simplificados para el juego.</p></div>`;$('#modal').classList.add('on')};
   draw();
   $('#mcard').onclick=e=>{const sc=e.target.closest('[data-scen]');if(sc){pxScenDraft=PXSCEN[+sc.dataset.scen][1];draw();return}if($('#pxScen'))pxScenDraft=$('#pxScen').value;const p=e.target.closest('[data-pick]');if(p){pickC=p.dataset.pick;draw();return}const g=e.target.closest('[data-go]');if(g&&g.dataset.go==='intro'){introShow(true);return}if(g&&g.dataset.go==='biz'){neStart();return}
-    if(g&&g.dataset.go==='code'){const on=cheatOn();if(okCode($('#cxCode').value)){if(on){try{localStorage.removeItem('cx-cheat')}catch(x){}if(G)G.cheat=0;$('#cxMsg').textContent='Trucos desactivados.'}else{tryCode($('#cxCode').value);$('#cxMsg').textContent='Trucos activados ✨'}}else $('#cxMsg').textContent='Código no válido.';$('#cxCode').value='';return}
+    if(g&&g.dataset.go==='code'){const on=cheatOn();if(okCode($('#cxCode').value)){if(on){$('#cxMsg').textContent='Los trucos ya estaban activados. Se quitan en Partida → Ajustes.'}else{tryCode($('#cxCode').value);$('#cxMsg').textContent='Trucos activados ✨'}}else $('#cxMsg').textContent='Código no válido.';$('#cxCode').value='';return}
     if(g){$('#mcard').onclick=null;$('#mcard').onchange=null;$('#modal').classList.remove('on');if(g.dataset.go==='new'){lastReply='';const scn=pxScenDraft;newGame(pickC);pxInit();firstDay();paxSetup(scn)}else{G=sv;G.feed=G.feed||[];G.chat=G.chat||[];migrate(G);rebuildOwn();sel=null;selP=null;panel=null;meshVer=-1;try{drawCities()}catch(e){}focusOn(G.player);renderAll()}}};
   $('#mcard').onchange=e=>{if(e.target.id==='selAll'){pickC=e.target.value;draw()}}
   // vuelta de la pasarela de pago: reanudar la partida guardada y abrir la cartera de tokens
@@ -13476,9 +13476,9 @@ function neStart(){neF=neF||{nm:'',em:'',c:pickC,org:pickC,sec:'tec',cap:0};cons
    <p class="note">${neF.c===neF.org?`Eres ciudadano de ${esc(nm(neF.c))}: puedes entrar en política cuando quieras.`:`Llegas como extranjero: para hacer política en ${esc(nm(neF.c))} tendrás que ganarte antes la ciudadanía.`}${auth?` <span class="neg">${esc(nm(neF.c))} no celebra elecciones libres: allí el poder lo da el líder, no el voto.</span>`:''}</p>
    <h4>Sector</h4><div class="neg4">${NESEC.map(s=>`<button data-nes="${s[0]}" class="${neF.sec===s[0]?'on':''}">${neIc(NEG[s[0]][1])}<b>${s[1]}</b><small>${s[2]}</small></button>`).join('')}</div>
    <h4>Capital inicial</h4><div class="neg4 c3">${NECAP.map((x,i)=>`<button data-necap="${i}" class="${neF.cap===i?'on':''}"><b>${x[0]} · ${x[2]}</b><small>${x[3]}</small></button>`).join('')}</div>
-   <div class="opts" style="margin-top:14px"><button class="pri" data-nego="1">Fundar la empresa</button><button data-nego="0">Volver</button></div></div>`};
+   <div class="opts" style="margin-top:14px"><button class="pri" data-nego="1">Fundar la empresa</button><button data-nego="0">Volver</button></div><div class="codebox">${cheatOn()?'<span class="note pos">Trucos activados ✨</span>':'<input id="neF_co" type="password" placeholder="Código" aria-label="Código" autocomplete="off"><button data-nego="c">Aplicar</button><span id="neF_cm" class="note"></span>'}</div></div>`};
   draw();el.onchange=e=>{const k=e.target.dataset.nef;if(k){rd();if(k==='c'&&neF.org===neF.c)neF.org=e.target.value;neF[k]=e.target.value;draw()}};
-  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;rd();if(d.nes){neF.sec=d.nes;draw()}else if(d.necap){neF.cap=+d.necap;draw()}else if(d.nego==='0'){startScreen()}
+  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;rd();if(d.nes){neF.sec=d.nes;draw()}else if(d.necap){neF.cap=+d.necap;draw()}else if(d.nego==='0'){startScreen()}else if(d.nego==='c'){if(tryCode($('#neF_co').value))draw();else $('#neF_cm').textContent='Código no válido.'}
     else if(d.nego==='1'){el.onclick=null;el.onchange=null;$('#modal').classList.remove('on');const n=neF.nm.trim()||genName(neF.org);neNew({nm:n,em:neF.em.trim()||n.split(' ').slice(-1)[0]+' Global',c:neF.c,org:neF.org,sec:neF.sec,cash:NECAP[neF.cap][1]});neF=null}}}
 const neIc=k=>`<svg class="i" viewBox="0 0 24 24"><path d="${NEP[k]}"/></svg>`;
 /* ---------- economía de cada instalación ---------- */
@@ -13755,6 +13755,34 @@ drawIcons=(f=>function(){f();try{const g=$('#gBld'),B=G&&G.bm;if(!g||!B)return;c
 RAIL.splice(RAIL.findIndex(x=>x[0]==='lux')+1,0,['bma','Bajo mundo']);
 document.head.insertAdjacentHTML('beforeend',`<style>.bme{width:30px;height:30px;fill:none;stroke:var(--c);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.bmo{display:flex;gap:12px;align-items:center;margin-bottom:10px}.bmo .bme{width:44px;height:44px;flex:none}.bmo div{flex:1;min-width:0}.bmo b{font:600 18px Spectral,Georgia,serif;display:block}.bmo small{color:var(--mute);font-size:12.5px}.bmp{display:flex;flex-wrap:wrap;gap:7px}.bmp button{width:46px;height:46px;border-radius:11px;border:2px solid transparent;background:var(--glass2);display:grid;place-items:center}.bmp button.on{border-color:#fff}</style>`);
 if(window.__cx)Object.assign(window.__cx,{bm,bmDo,bmTurn,bmRoute,bmArrest,bmMeet,bmEvent,BMG,BMV,BMF,BMP,closeM:()=>closeModal()});
+
+/* ===== 2.4.1 · Trucos también para la vida de empresario ===== */
+const TRU=[
+ ['Dinero',[['c100','+100 M$ limpios',()=>{G.me.cash+=1e8}],['c5000','+5.000 M$ limpios',()=>{G.me.cash+=5e9}],['deu','Pagar toda la deuda de la empresa',()=>{if(G.eb)G.eb.loan=0},1],['suc','+100 M$ de dinero sucio',()=>{bm().d+=100;bm().on=1}]]],
+ ['Tu empresa',[['lic','Licencia en todos los países, impuesto 6%',()=>{alive().forEach(c=>G.eb.lic[c.id]={r:6,t:G.turn})},1],['obr','Terminar todas las obras',()=>{G.eb.s.forEach(s=>s.t=0)},1],['niv','Todas tus instalaciones a nivel 6',()=>{G.eb.s.forEach(s=>{s.lv=6;s.t=0})},1],['inn','Innovación y marca al 10',()=>{G.eb.inn=10;G.eb.mk=10},1],['ges','+20 gestiones este trimestre',()=>{G.eb.mv+=20;G.me.ag+=10;bm().mv=(bm().mv??3)+20},1]]],
+ ['Influencia y política',[['rep','Reputación al 100',()=>{G.me.rep=100}],['conf','Todos los gobiernos confían en ti',()=>{alive().forEach(c=>hostRel(c.id).conf=100)}],['pop','El pueblo te adora donde vives',()=>{const c=civInit().res,h=hostRel(c);h.pop=100;neVt(c);NEV.forEach(([k])=>h.vt[k]=100);h.vp=100;if(c===G.player&&G.me.party)G.pmod[G.me.party]=(G.pmod[G.me.party]||0)+200}],['ciu','Ciudadanía inmediata donde vives',()=>{const c=civInit();if(!c.nat.includes(c.res))c.nat.push(c.res);c.resT=Math.max(8,c.resT);c.wanted=0;G.me.ban=0}],['gob','Llegar al poder ya donde vives',()=>truPower()]]],
+ ['Bajo mundo',[['lim','Borrar investigaciones y salir de prisión',()=>{const B=bm();B.hot=0;B.inv=0;B.wn=0;G.me.heat=0;G.me.ban=0;civInit().wanted=0;if(G.me.st==='jail'){G.me.st='priv';G.me.jail=0}}],['gen','+200 miembros en tu organización',()=>{bm().sol+=200}],['mie','Control total de tus provincias',()=>{Object.values(bm().ter).forEach(t=>{t.f=100;t.a=100})}]]]];
+function truPower(){const m=G.me,c=civInit(),X=c.res,P=G.C[X];m.ban=0;m.jail=0;c.wanted=0;if(!c.nat.includes(X))c.nat.push(X);if(X!==G.player){m.st='priv';takePower(X,'elec');return}
+  if(!m.party)m.party=G.party;m.st='gov';m.lead=true;c.car=null;c.cand=null;G.party=m.party;P.lead={...P.lead,n:m.name,p:pName(m.party),i:m.party==='own'?G.cparty.ide:m.party};if(PORT.me){PORT[G.player]=PORT.me;delete PORT.me;try{localStorage.setItem('cx-portraits',JSON.stringify(PORT))}catch(e){}}G.appr=Math.max(60,G.appr);G.pc=Math.max(10,G.pc)}
+/* el de volver al poder fallaba si no tenías partido o vivías en otro país */
+CHEATS.find(x=>x[0]==='power')[2]=truPower;
+const truBox=(id,t)=>`<div class="sec trub"><h3>${t}</h3>${cheatOn()?'<p class="note"><b class="pos">Trucos activados.</b> Están en Partida → Trucos.</p><div class="mb"><button class="btn pri" data-tru="ver">Abrir los trucos</button><button class="btn" data-tru="off">Desactivar</button></div>':`<div style="display:flex;gap:8px"><input id="${id}" type="password" placeholder="Escribe tu código" autocomplete="off" aria-label="Código"><button class="btn pri" data-tru="on:${id}">Activar</button></div>`}</div>`;
+cheatPanel=(f=>function(){if(!cheatOn())return head('Trucos','Escribe tu código para activarlos')+`<div class="pb">${truBox('truC','Código')}</div>`;
+  if(inPower()){let h=f();return h.replace(/Los trucos no cuentan como partida limpia\.[^<]*/,'Los trucos no cuentan como partida limpia.').replace(/<\/div>$/,truGrp(TRU.filter(g=>g[0]==='Tu empresa'||g[0]==='Bajo mundo'))+truOff()+'</div>')}
+  return head('Trucos',G.eb?'Para tu vida de empresario':'Para tu vida fuera del poder')+'<div class="pb">'+truGrp(TRU)+truOff()+'</div>'})(cheatPanel);
+const truOff=()=>'<div class="mb" style="margin-top:12px"><button class="btn" data-tru="off">Desactivar los trucos</button></div>';
+const truGrp=l=>l.map(([n,a])=>{const x=a.filter(t=>!t[3]||G.eb);return x.length?`<div class="sec"><h3>${n}</h3><div class="acts">${x.map(t=>`<button class="act" data-tru="do:${t[0]}"><b><span>${t[1]}</span></b></button>`).join('')}</div></div>`:''}).join('');
+const truSet=on=>{if(on){try{localStorage.setItem('cx-cheat',CHEATH)}catch(e){}if(G)G.cheat=1}else{try{localStorage.removeItem('cx-cheat')}catch(e){}if(G)G.cheat=0}};
+MODS.panelClick.unshift(b=>{const v=b.dataset.tru;if(!v||!G)return false;const[a,x]=v.split(':');
+  if(a==='on'){if(okCode($('#'+x)?.value)){truSet(1);toast('✨ Trucos activados');panel='cht'}else{toast('Código no válido.');return true}}
+  else if(a==='off'){truSet(0);toast('Trucos desactivados');if(panel==='cht')panel='set'}
+  else if(a==='ver')panel='cht';
+  else if(a==='do'&&cheatOn()){const t=TRU.flatMap(g=>g[1]).find(z=>z[0]===x);if(t&&(!t[3]||G.eb)){t[2]();log(`Truco: ${t[1]}.`);toast('✨ '+esc(t[1]));save()}}
+  renderAll();return true});
+$('#panel').addEventListener('keydown',e=>{if(e.key==='Enter'&&/^truC|^truS/.test(e.target.id||''))e.target.closest('.trub').querySelector('[data-tru]').click()});
+document.head.insertAdjacentHTML('beforeend','<style>.trub input{flex:1;min-width:0;min-height:42px;padding:0 12px;border-radius:10px;border:1px solid var(--hair);background:rgba(0,0,0,.28);color:var(--ink);font:inherit;font-size:14px}</style>');
+if(window.__cx)Object.assign(window.__cx,{truSet,truPower});
+setPanel=(f=>function(){return f().replace(/<\/div>$/,truBox('truS','Código de trucos')+'</div>')})(setPanel);
 
 }
 </script></body></html>
