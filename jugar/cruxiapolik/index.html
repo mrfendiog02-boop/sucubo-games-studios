@@ -8246,10 +8246,10 @@ function careerSection(){const m=G.me,civ=civInit(),c=civ.res;if(c===G.player||i
   return h+'</div>'}
 function civSection(){const m=G.me,c=civInit(),d=G.dt||{},sp=d.spouse&&dp(d.spouse),hs=myHouses(),A=m.assets||[],veh=A.filter(a=>a.c==='coche'||a.c==='yate'||a.k==='jet'||a.k==='heli');
   const natOk=c.res!==G.player&&!c.nat.includes(c.res),T=G.C[c.res];
-  let h=`<div class="sec"><h3>Dónde vives <small>${esc(nm(c.res))}${c.home?' · '+esc((mnHome(c)||{a:{}}).a.n||''):''}</small></h3>
+  let h=`<div class="sec"><h3>Dónde vives <small>${esc(nm(c.res))}${c.home==='alq'?' · alquiler':mnHome(c)?' · '+esc(mnHome(c).a.n):''}</small></h3>
    <p class="note">Residencia: <b>${fl(c.res)} ${esc(nm(c.res))}</b> desde hace ${c.resT} trimestre${c.resT!==1?'s':''}. Nacionalidad${c.nat.length>1?'es':''}: ${c.nat.map(x=>`${fl(x)} ${esc(nm(x))}`).join(', ')}${c.wanted?' · <span class="neg">en busca y captura en '+esc(nm(G.player))+'</span>':''}.</p>
-   ${inPower()?'<p class="note">Mientras gobiernas vives en la residencia oficial. Al dejar el cargo podrás instalarte en cualquiera de tus casas.</p>':`<div class="mnl">${mnHouses()}</div><div class="acts">
-   ${!hs.length?'<p class="empty">No tienes casas. Cómpralas en Patrimonio → Casas para poder vivir en ellas.</p>':''}
+   ${inPower()?`<p class="note">Mientras gobiernas debes vivir en ${esc(nm(G.player))}. Puedes elegir cualquiera de tus casas de aquí; para mudarte fuera, deja el cargo.</p><div class="mnl">${mnHouses()}</div>`:`<div class="mnl">${mnHouses()}</div><div class="acts">
+   
    ${c.res!==G.player?`<button class="act" data-civ="movehome" ${c.wanted?'disabled':''}><b>Volver a ${esc(nm(G.player))}</b><small>${c.wanted?'No puedes: te detendrían al llegar':'Regresas a tu país'}</small></button>`:''}
    ${natOk?`<button class="act" data-civ="nat" data-v="res" ${c.resT<4||m.cash<2.5e5?'disabled':''}><b>Solicitar la nacionalidad de ${esc(nm(c.res))}<em>250 k$</em></b><small>${c.resT<4?`Requiere 4 trimestres de residencia (llevas ${c.resT})`:'Cumples el plazo de residencia'}</small></button><button class="act" data-civ="nat" data-v="inv" ${m.cash<1.5e6?'disabled':''}><b>Ciudadanía por inversión<em>1,5 M$</em></b><small>Inmediata · protege frente a la extradición</small></button>`:''}
    ${c.nat.length>1&&c.nat.includes(G.player)?`<button class="act red" data-civ="renounce"><b>Renunciar a la nacionalidad de ${esc(nm(G.player))}</b><small>Nunca más podrás ocupar cargos allí · reputación −6</small></button>`:''}</div>`}</div>`;
@@ -8273,7 +8273,7 @@ function partyPanel(){const P=G.C[G.player],m=G.me,s=sub.par||'par',sh=partyShar
     ${!inPower()&&m.st==='opp'?`<div class="acts"><button class="act" data-life="camp2" ${m.ag<1||m.cash<3e5?'disabled':''}><b>Campaña de tu partido<em>300 k$</em></b><small>+apoyo para las próximas elecciones</small></button><button class="act" data-life="opp" ${m.ag<1?'disabled':''}><b>Liderar la oposición<em>agenda</em></b><small>Presencia mediática, +apoyo</small></button></div>`:''}
     <div class="sec"><h3>Calendario electoral mundial</h3>${alive().filter(c=>c.id!==G.player&&c.gov==='D'&&c.elec!=null&&c.elec>=G.turn).sort((a,b)=>a.elec-b.elec).slice(0,14).map(c=>`<div class="row"><span>${fl(c.id)} ${esc(nm(c.id))}</span><span class="note">${c.elec-G.turn<=0?'este trimestre':'en '+(c.elec-G.turn)+' trim.'}</span></div>`).join('')}</div>
     <div class="sec"><h3>Notificaciones</h3>${G.notes.concat(G.log.filter(l=>/[Ee]lecciones|gana las|revalida|vuelve al poder/.test(l.t)).slice(0,15).map(l=>({d:l.d||'',t:l.t}))).slice(0,20).map(n=>`<p class="lcom">🗳 ${esc(n.t)} <span class="note">${esc(n.d||'')}</span></p>`).join('')||'<p class="empty">Sin novedades electorales.</p>'}</div>`}
-  if(s==='vida'){const sal=salaries();if(!inPower())h+=`<div class="leader">${mePortrait()}<div style="flex:1"><b>${esc(m.name)}</b><small>${st}${G.me.civ?' · vive en '+esc(nm(G.me.civ.res)):''}</small><small>Antes: ${esc((m.lead0||G.C[G.player].lead).t||'jefe de Gobierno')} de ${esc(nm(G.player))}</small></div></div>`;h+=`<div class="kpi" style="grid-template-columns:repeat(4,1fr)"><div><b>${usd(m.cash)}</b><small>Patrimonio</small></div><div><b class="${m.swiss?'neg':''}">${usd(m.swiss)}</b><small>Cuenta exterior</small></div><div><b class="${m.rep>60?'pos':m.rep<35?'neg':''}">${Math.round(m.rep)}</b><small>Reputación</small></div><div><b>${usd(m.fund)}</b><small>Fundación</small></div></div>
+  if(s==='vida'){const sal=salaries();if(!inPower())h+=`<div class="leader">${mePortrait()}<div style="flex:1"><b>${esc(m.name)}</b><small>${st}${G.me.civ?' · vive en '+esc(nm(G.me.civ.res)):''}</small>${G.biz0?`<small>${G.eb?'Fundador de '+esc(G.eb.n):''}</small>`:`<small>Antes: ${esc((m.lead0||G.C[G.player].lead).t||'jefe de Gobierno')} de ${esc(nm(G.player))}</small>`}</div></div>`;h+=`<div class="kpi" style="grid-template-columns:repeat(4,1fr)"><div><b>${usd(m.cash)}</b><small>Patrimonio</small></div><div><b class="${m.swiss?'neg':''}">${usd(m.swiss)}</b><small>Cuenta exterior</small></div><div><b class="${m.rep>60?'pos':m.rep<35?'neg':''}">${Math.round(m.rep)}</b><small>Reputación</small></div><div><b>${usd(m.fund)}</b><small>Fundación</small></div></div>
     <p class="note">Estado: <b>${st}</b>${m.ban?' · inhabilitado para cargos':''}. Sueldo actual: ${usd(m.st==='gov'?sal[0][1]:m.st==='opp'?sal[3][1]:0)} al año · agenda: ${m.ag} acciones este trimestre.</p>`;
     if(m.st==='jail')h+=`<p class="empty">Estás en prisión (${m.jail} trimestres restantes).</p>`;
     else if(inPower()){h+=`<div class="sec"><h3>Hacer el bien</h3><div class="acts"><button class="act" data-life="don" ${m.cash<4e4?'disabled':''}><b>Donar a causas sociales<em>25% patrimonio</em></b><small>Reputación +4, aprobación +1,5</small></button><button class="act" data-life="fund" ${m.cash<1.2e5?'disabled':''}><b>Financiar tu fundación<em>40% patrimonio</em></b><small>Ayuda social cada trimestre</small></button>${m.swiss?`<button class="act" data-life="ret"><b>Devolver fondos al Estado<em>${usd(m.swiss)}</em></b><small>Reduce el riesgo de escándalo</small></button>`:''}</div></div>
@@ -13783,6 +13783,34 @@ $('#panel').addEventListener('keydown',e=>{if(e.key==='Enter'&&/^truC|^truS/.tes
 document.head.insertAdjacentHTML('beforeend','<style>.trub input{flex:1;min-width:0;min-height:42px;padding:0 12px;border-radius:10px;border:1px solid var(--hair);background:rgba(0,0,0,.28);color:var(--ink);font:inherit;font-size:14px}</style>');
 if(window.__cx)Object.assign(window.__cx,{truSet,truPower});
 setPanel=(f=>function(){return f().replace(/<\/div>$/,truBox('truS','Código de trucos')+'</div>')})(setPanel);
+
+/* ===== 2.4.2 · Mudarse siempre es posible, y si no, el juego dice por qué ===== */
+const muRent=c=>Math.round(cl(pcOf(G.C[c])*.6,6e3,6e4)/1e3)*1e3;
+function muWhy(dest){const m=G.me,c=civInit(),v=civVehicle(dest);if(m.st==='jail')return`Estás en prisión: podrás mudarte dentro de ${m.jail||1} trimestre${m.jail===1?'':'s'}.`;if(inPower()&&dest!==G.player)return'Mientras gobiernas debes vivir en tu país. Deja el cargo para mudarte fuera.';if(!G.C[dest])return'Ese país ya no existe.';if(c.wanted&&dest===G.player)return`Te buscan en ${nm(dest)}: te detendrían al llegar.`;return''}
+/* cambia la residencia y conserva las reglas de siempre */
+function muGo(dest,h){const m=G.me,c=civInit(),w=muWhy(dest),v=civVehicle(dest),far=c.res!==dest,cost=(far?v[2]:0)+(h?0:muRent(dest));if(w){toast(esc(w));return false}if(m.cash<cost){toast(`Necesitas ${usd(cost)} para mudarte.`);return false}
+  m.cash-=cost;if(far){if(c.car&&c.car.c!==dest){log(`${m.name} deja su cargo en ${nm(c.car.c)} al mudarse.`);c.car=null}c.cand=null;c.res=dest;c.resT=0;c.trips++;G.luxC=null}
+  muSel=null;c.home=h?h.a.k:'alq';c.homeS=h?h.a.s:null;c.rent=h?0:muRent(dest);const wh=h?h.a.where||capCity(dest):capCity(dest);log(`${m.name} se instala en ${h?h.a.n+' ('+wh+')':'una vivienda de alquiler en '+wh}, ${nm(dest)}.`);toast(`${far?v[0]:'🏠'} Ahora vives en ${esc(wh)}, ${esc(nm(dest))}`);return true}
+civAct=(f=>function(k,v){const c=civInit();if(!c)return;
+  if(k==='move'){const h=myHouses()[+v];if(!h){toast('Esa casa ya no es tuya.');renderAll();return}muGo(houseCountry(h.a),h);save();renderAll();return}
+  if(k==='muda'){muGo($('#muC')?.value||c.res,null);save();renderAll();return}
+  if(k==='movehome'){muGo(G.player,null);save();renderAll();return}
+  if(G.me.st==='jail'){toast('Desde prisión no puedes hacer eso.');return}return f(k,v)})(civAct);
+mnHouses=(f=>function(){const c=civInit(),m=G.me,w=muWhy(c.res===G.player?null:G.player),cs=neCs().filter(x=>!(inPower()&&x[0]!==G.player)&&!(c.wanted&&x[0]===G.player));if(!cs.some(x=>x[0]===muSel))muSel=cs.find(x=>x[0]!==c.res)?.[0]||cs[0]?.[0];
+  const d=muSel,cost=d?(d!==c.res?civVehicle(d)[2]:0)+muRent(d):0,al=c.home==='alq',jail=m.st==='jail';let h=jail?`<p class="note neg">${muWhy(G.player)}</p>`:'';
+  if(al)h+=`<div class="mnh me"><div class="pci">${prPhoto('apt',c.res)}</div><div class="mnt"><b>Vivienda de alquiler</b><small>${fl(c.res)} ${esc(nm(c.res))} · ${esc(capCity(c.res))}</small><small>${usd(c.rent||0)} por trimestre</small></div><span class="mnv">Vives aquí</span></div>`;
+  h+=f().replace(/data-civ="move"/g,jail?'disabled data-civ="move"':'data-civ="move"');
+  if(d&&!inPower())h+=`<div class="card nest" style="margin-top:4px"><label>Mudarte de alquiler a otro país, sin comprar casa<select id="muC" data-mu="1">${cs.map(x=>`<option value="${x[0]}" ${x[0]===d?'selected':''}>${esc(x[1])}${x[0]===c.res?' (vives aquí)':''}</option>`).join('')}</select></label><button class="btn pri" data-civ="muda" style="width:100%" ${jail?'disabled':''}>Mudarme a ${esc(nm(d))} · ${usd(cost)}</button></div>`;return h})(mnHouses);
+let muSel=null;
+document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.mu){muSel=e.target.value;renderPanel()}});
+mnHome=(f=>function(c){return c.home==='alq'?null:f(c)})(mnHome);
+/* en Patrimonio, cada casa tuya tiene su botón */
+luxStore=(f=>function(s){let h=f(s);if(s!=='casa')return h;const c=civInit(),cur=mnHome(c),ids=myHouses();return h.replace(/<button class="btn" data-lrent="(\d+)">/g,(t,i)=>{const n=ids.findIndex(x=>x.i===+i);if(n<0)return t;return(cur&&cur.i===+i?'<button class="btn" disabled>Vives aquí</button>':`<button class="btn pri" data-civ="move" data-v="${n}">Vivir aquí</button>`)+t})})(luxStore);
+MODS.panelClick.unshift(b=>{if(panel==='lux'&&b.dataset.civ==='move'){civAct('move',b.dataset.v);return true}return false});
+/* alquiler trimestral, y si conquistan tu país sigues viviendo allí bajo el nuevo */
+MODS.turn.push(()=>{const c=G.me&&G.me.civ;if(!c||G.over)return;const o=x=>!G.C[x]||!OWN[x]?.length;if(o(c.res)){const p=CAP[c.res],n=G.pv[p]?.o;const d=n&&G.C[n]?n:G.player;if(d!==c.res&&G.C[d]){log(`${G.me.name} vive ahora bajo el gobierno de ${nm(d)}.`);c.res=d;c.resT=0;c.car=null;c.cand=null;if(G.eb&&!G.eb.lic[d])G.eb.lic[d]={r:25,t:G.turn}}}
+  if(c.home==='alq'&&!inPower()&&G.me.st!=='jail')G.me.cash=Math.max(0,G.me.cash-(c.rent||0))});
+if(window.__cx)Object.assign(window.__cx,{muGo,muWhy,annex:typeof annex==='function'?annex:null});
 
 }
 </script></body></html>
