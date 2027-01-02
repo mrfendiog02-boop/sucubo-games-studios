@@ -5655,7 +5655,7 @@ function m3CityGeos(){if(M3.cityG)return M3.cityG;const box=new THREE.BoxGeometr
   const fab=m3Merge([{g:new THREE.BoxGeometry(1.2,.6,.8).translate(0,.3,0),c:[.62,.58,.56]},{g:new THREE.CylinderGeometry(.08,.1,1.1,6).translate(.4,.55,.2),c:[.5,.46,.44]}]);
   M3.cityG={box:m3Merge([{g:box,c:[.80,.78,.74]}]),house,tower,dome,fab};return M3.cityG}
 function m3FootGeo(){if(M3.footG)return M3.footG;const g=new THREE.CircleGeometry(1,24);g.rotateX(-Math.PI/2);const n=g.attributes.position.count,col=new Float32Array(n*3);const p=g.attributes.position;for(let i=0;i<n;i++){const d=Math.hypot(p.getX(i),p.getZ(i));const a=d<.01?1:.0;col[i*3]=col[i*3+1]=col[i*3+2]=a}g.setAttribute('aFade',new THREE.BufferAttribute(col,3));M3.footG=g;return g}
-function m3FootMat(){if(M3.footM)return M3.footM;M3.footM=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{},vertexShader:'attribute vec3 aFade;varying float vA;void main(){vA=aFade.r;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.0);}',fragmentShader:'varying float vA;void main(){float a=smoothstep(0.0,1.0,vA);gl_FragColor=vec4(vec3(0.36,0.35,0.33),a*0.78);#include <colorspace_fragment>}'});return M3.footM}
+function m3FootMat(){if(M3.footM)return M3.footM;M3.footM=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{},vertexShader:'attribute vec3 aFade;varying float vA;void main(){vA=aFade.r;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.0);}',fragmentShader:'varying float vA;void main(){float a=smoothstep(0.0,1.0,vA);gl_FragColor=vec4(vec3(0.36,0.35,0.33),a*0.78);\n#include <colorspace_fragment>\n}'});return M3.footM}
 function m3CityRows(){if(M3.cityRows)return M3.cityRows;M3.cityRows=PROV.map((p,i)=>{if(!p.cn||!CITY[i])return null;const cap=CAP[p.c]===i,w=p.w||300;return{i,cap,w,x:CITY[i][0],y:CITY[i][1]}}).filter(Boolean);return M3.cityRows}
 function m3CityKey(){return (G?G.turn:0)+'|'+(G&&G.blds?G.blds.length:0)+'|'+(M3.modelsN||0)}
 function m3CitiesUpdate(){if(!M3.hData||!G)return;const z=1000/VB.w,show=z>=2.3;$('#mapwrap').classList.toggle('m3near',show);if(!show){if(M3.cityMeshes)M3.cityMeshes.forEach(ms=>ms.forEach(m=>m.visible=false));return}
@@ -8123,7 +8123,7 @@ const CAREERS=[
  {k:'def',n:'Ministro de Defensa',t:()=>'Ministro de Defensa',req:{nat:1,conf:65,rep:40},sal:1.7e5,d:'Fuerzas armadas: rearme, compras a tu país de origen y gestión de conflictos.'},
  {k:'obr',n:'Ministro de Obras Públicas',t:()=>'Ministro de Obras Públicas',req:{nat:1,conf:50,rep:40},sal:1.5e5,d:'Infraestructuras: crecimiento, empleo y contratos (con tentaciones).'},
  {k:'int',n:'Ministro del Interior',t:()=>'Ministro del Interior',req:{nat:1,conf:65,rep:45},sal:1.6e5,d:'Orden público y seguridad: estabilidad, pero también mano dura.'},
- {k:'ceo',n:'Consejero delegado',t:c=>`Consejero delegado de ${(COMP[c]||['una gran empresa'])[0]}`,req:{conf:20,rep:40},sal:2.4e5,d:'Diriges una de las grandes empresas del país: sueldo alto, contactos y bonus según crecimiento.'},
+ {k:'ceo',n:'Consejero delegado',t:c=>`Consejero delegado de ${esc(COMP[c]?.[0]?.n||'una gran empresa')}`,req:{conf:20,rep:40},sal:2.4e5,d:'Diriges una de las grandes empresas del país: sueldo alto, contactos y bonus según crecimiento.'},
  {k:'rector',n:'Rector de universidad',t:c=>`Rector de la Universidad de ${capCity(c)}`,req:{pop:30,rep:55},sal:1.2e5,d:'Prestigio y popularidad; formas a la élite del país.'},
  {k:'gob',n:'Gobernador regional',t:c=>`Gobernador de ${capCity(c)}`,req:{nat:1,conf:45,pop:55,res:8},sal:1.3e5,d:'Entre el alcalde y el ministro: presupuesto regional y mucha visibilidad.'},
  {k:'emb',n:'Embajador itinerante',t:c=>`Embajador itinerante de ${nm(c)}`,req:{nat:1,conf:40,rep:50},sal:1.1e5,d:'Representas al país en el exterior; cada viaje mejora relaciones.'},
@@ -9426,7 +9426,7 @@ function criClick(b){const d=b.dataset,c=G.crisis;if(!c)return false;
   if(d.crask){if(G.pc<1)return true;G.pc-=1;const side=c.ai?c.B:c.A,other=c.ai?c.A:c.B;const x=alive().filter(y=>y.id!==G.player&&!side.includes(y.id)&&!other.includes(y.id)&&y.rel>35&&power(y)>4).sort((a,b)=>b.rel*power(b)-a.rel*power(a))[0];
     if(x&&Math.random()<cl(x.rel/100+.2,.2,.9)){side.push(x.id);c.log.push(`${nm(x.id)} se suma a tu bando`);toast(`🤝 ${esc(nm(x.id))} te apoya`)}else{c.log.push(x?`${nm(x.id)} prefiere no implicarse`:'Nadie responde a tu llamada');toast('Nadie se suma por ahora')}save();renderAll();return true}
   if(d.crend){crisisEnd(d.crend);save();renderAll();return true}return false}
-function crisisAsk(t){const T=G.C[t];if(!inPower()||G.crisis||enemyOfPlayer(t)){toast(G.crisis?'Ya hay una crisis abierta':'No disponible');return}
+function crisisAsk(t){const T=G.C[t];if(!T||!inPower()||G.crisis||enemyOfPlayer(t)||G.pc<2){toast(!T?'Ese país ya no existe.':!inPower()?'No gobiernas: no puedes lanzar exigencias.':G.crisis?'Ya hay una crisis abierta: resuélvela antes de lanzar otra.':G.pc<2?'Necesitas 2 puntos de capital político.':'Ya estás en guerra con '+esc(nm(t))+'.');return}
   modal('Crisis diplomática',`Exigencia a ${nm(t)}`,{html:`<p>Elige qué exiges a ${esc(nm(t))}. Durante 3 trimestres cada bando buscará apoyos. Si al final eres claramente más fuerte, cederán; si no, tendrás que escalar a la guerra o retirarte humillado.</p><p class="note">Fuerza actual: tú ${Math.round(power(G.C[G.player]))} · ${esc(nm(t))} ${Math.round(power(T))} · cuesta 2 PC</p>`},
     DEMANDS.filter(x=>x[0]!=='pup'||power(G.C[G.player])>power(T)*2).map(([k,n,dd])=>[n,dd,()=>crisisStart(t,k)]).concat([['Cancelar','',()=>{}]]))}
 
@@ -13811,6 +13811,14 @@ MODS.panelClick.unshift(b=>{if(panel==='lux'&&b.dataset.civ==='move'){civAct('mo
 MODS.turn.push(()=>{const c=G.me&&G.me.civ;if(!c||G.over)return;const o=x=>!G.C[x]||!OWN[x]?.length;if(o(c.res)){const p=CAP[c.res],n=G.pv[p]?.o;const d=n&&G.C[n]?n:G.player;if(d!==c.res&&G.C[d]){log(`${G.me.name} vive ahora bajo el gobierno de ${nm(d)}.`);c.res=d;c.resT=0;c.car=null;c.cand=null;if(G.eb&&!G.eb.lic[d])G.eb.lic[d]={r:25,t:G.turn}}}
   if(c.home==='alq'&&!inPower()&&G.me.st!=='jail')G.me.cash=Math.max(0,G.me.cash-(c.rent||0))});
 if(window.__cx)Object.assign(window.__cx,{muGo,muWhy,annex:typeof annex==='function'?annex:null});
+
+/* ===== 2.4.3 · Revisión general: ningún botón se queda callado ===== */
+MODS.cardClick.unshift(e=>{const b=e.target.closest('[data-spyopen]');if(!b||!inPower())return false;if(innerWidth<760){sel=null;selP=null}G.spyT=b.dataset.spyopen;sub.spy='new';panel='spy';renderAll();return true});
+careerAct=(f=>function(k,v){if(G.me.st==='jail'){toast('Desde prisión no puedes hacer eso.');return}return f(k,v)})(careerAct);
+bizFound=(f=>function(){const m=G.me,n=($('#bzN')?.value||'').trim(),a=+($('#bzA')?.value||0)*1e6;
+  if(m.st==='jail')toast('Desde prisión no puedes fundar empresas.');else if(!n){toast('Escribe el nombre de la empresa.');$('#bzN')?.focus()}else if(a<5e5)toast('La inversión mínima es de 0,5 M$.');else if(m.cash<a)toast(`Necesitas ${usd(a)} y tienes ${usd(m.cash)}.`);else return f()})(bizFound);
+/* los iconos de instalaciones, territorios y bases del mapa abren su provincia */
+maPick=(f=>function(e){const g=e.target&&e.target.closest&&e.target.closest('#gBld .gbp[data-sel]');if(g&&G){const x=+g.dataset.x,y=+g.dataset.y;let b=null,bd=1e9;for(const p of OWN[g.dataset.sel]||[]){const c=CITY[p]||[PROV[p].cx,PROV[p].cy],d=Math.hypot(c[0]-x,c[1]-y);if(d<bd){bd=d;b=p}}if(b!=null)return document.getElementById('p'+b)}return f(e)})(maPick);
 
 }
 </script></body></html>
